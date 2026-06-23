@@ -1,66 +1,361 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# 🚀 Kairos — Sistema ERP Web
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+![Kairos](https://img.shields.io/badge/Laravel-11-FF2D20?style=for-the-badge&logo=laravel&logoColor=white)
+![PHP](https://img.shields.io/badge/PHP-8.2-777BB4?style=for-the-badge&logo=php&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.0-00758F?style=for-the-badge&logo=mysql&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind%20CSS-3.0-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 
-## About Laravel
+> **Plataforma integral de gestión empresarial** — Dashboard ejecutivo, facturación, inventario, compras y cartera financiera para PyMEs. Diseñado con patrones escalables, transacciones seguras y arquitectura modular.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## 📋 Tabla de contenidos
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- [✨ Características](#-características)
+- [🛠️ Stack tecnológico](#-stack-tecnológico)
+- [⚙️ Arquitectura](#-arquitectura)
+- [🚀 Quick Start](#-quick-start)
+- [📁 Estructura del proyecto](#-estructura-del-proyecto)
+- [📊 Módulos](#-módulos)
+- [🧪 Testing](#-testing)
+- [🎯 Decisiones técnicas](#-decisiones-técnicas)
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## ✨ Características
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+### 📊 Dashboard Ejecutivo
+- **KPIs en tiempo real** — ingresos, margen bruto, rotación de cartera
+- **Gráfico de ventas** — últimos 6 meses con tendencias
+- **Top 5 productos** más vendidos y productos con stock bajo
+- **Alertas de cartera vencida** — seguimiento automático de deudas pendientes
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### 💰 Facturación & Compras
+- Creación de facturas con **IVA automático (19%)**
+- Generación de **PDFs optimizados** con barryvdh/laravel-dompdf
+- Trazabilidad de estados: pendiente → pagada
+- Órdenes de compra con **actualización automática de stock**
+- Historial completo de operaciones
 
-## Laravel Sponsors
+### 📦 Gestión de Inventario
+- Control de stock con **alertas de mínimo configurable**
+- **3 precios de venta** por producto (lista, mayorista, especial)
+- Auditoría de movimientos — cada entrada/salida registrada
+- Búsqueda y filtrado avanzado
+- Reporte de inventario por familia de productos
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+### 💳 Cartera Financiera
+- **Cuentas por cobrar y por pagar** unificadas
+- Sistema de abonos polimórficos — pagos parciales sin redundancia
+- Fechas de vencimiento y recordatorios automáticos
+- Seguimiento de saldos pendientes por cliente/proveedor
 
-### Premium Partners
+### 👥 Gestión de Terceros
+- Registro de **clientes con datos tributarios** (NIT, tipo de persona, régimen)
+- Base de proveedores con contactos y condiciones de pago
+- Gestión de vendedores y comisiones (preparado para expansión)
+- Localización completa para **Colombia** (zona horaria, códigos)
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+### 🔐 Autenticación & Seguridad
+- Registro con verificación de email
+- Recuperación de contraseña segura
+- Rutas protegidas con middleware de autenticación
+- Transacciones ACID en operaciones críticas
 
-## Contributing
+---
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## 🛠️ Stack tecnológico
 
-## Code of Conduct
+| **Capa** | **Tecnología** | **Descripción** |
+|---|---|---|
+| Backend | **Laravel 11 + PHP 8.2** | Framework MVC escalable con Eloquent ORM |
+| Frontend | **Blade + Tailwind CSS + Bootstrap 5** | Templates dinámicos con diseño responsive |
+| Assets | **Vite 6** | Bundler moderno con Hot Module Replacement |
+| Base de datos | **MySQL 8.0 / MariaDB** | Soporte para transacciones e índices optimizados |
+| PDF | **barryvdh/laravel-dompdf** | Generación de documentos sin dependencias externas |
+| Testing | **PestPHP** | Framework moderno y fluido para tests |
+| Herramientas | **Composer, npm, Concurrently, Laravel Pint** | Automatización y formateo de código |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+---
 
-## Security Vulnerabilities
+## ⚙️ Arquitectura
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Patrones & Principios
 
-## License
+```
+┌─────────────────────────────────────────────┐
+│         Controllers (HTTP)                   │
+│  FacturaController, CompraController, etc.   │
+└────────────────┬────────────────────────────┘
+                 │
+┌────────────────▼────────────────────────────┐
+│         Models (Eloquent)                    │
+│  Factura, Compra, Cliente, Movimiento, etc.  │
+└────────────────┬────────────────────────────┘
+                 │
+┌────────────────▼────────────────────────────┐
+│         Database Layer                       │
+│  Migrations, Seeders, Transactions           │
+└─────────────────────────────────────────────┘
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### Decisiones de Diseño
+
+✅ **MVC Strict** — Separación clara entre lógica de negocio, vistas y controladores
+
+✅ **Transacciones ACID** — Operaciones de facturación y compras envueltas en transacciones para garantizar consistencia
+
+✅ **Polimorfismo en Abonos** — Un único modelo `Abono` maneja pagos tanto de clientes como de proveedores (sin duplicación)
+
+✅ **Eager Loading** — Queries optimizadas con `with()` y `selectRaw()` para evitar N+1 queries en el dashboard
+
+✅ **Auditoría de Inventario** — Cada movimiento registra: referencia, cantidad anterior, cantidad nueva y timestamp
+
+✅ **PDFs en Blade** — Plantillas reutilizables sin generar archivos en disco (streaming directo)
+
+✅ **Vite Hot Module Replacement** — Desarrollo ágil con recarga automática de assets
+
+---
+
+## 🚀 Quick Start
+
+### Requisitos previos
+```
+✓ PHP >= 8.2 (mbstring, pdo_mysql, openssl, tokenizer, xml)
+✓ Composer
+✓ Node.js >= 18 + npm
+✓ MySQL / MariaDB
+```
+
+### Instalación
+
+```bash
+# 1️⃣ Clonar el repositorio
+git clone https://github.com/tu-usuario/kairos.git
+cd kairos
+
+# 2️⃣ Instalar dependencias
+composer install
+npm install
+
+# 3️⃣ Configurar entorno
+cp .env.example .env
+php artisan key:generate
+
+# 4️⃣ Base de datos
+# Editar .env con tus credenciales
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_DATABASE=db_kairos
+
+# 5️⃣ Ejecutar migraciones y seeders
+php artisan migrate --seed
+
+# 6️⃣ Compilar assets
+npm run build
+
+# 7️⃣ Levantar servidor
+php artisan serve
+```
+
+Accede a `http://localhost:8000`
+
+### Desarrollo con HMR
+
+```bash
+# Levanta Laravel + Vite con recarga en caliente
+composer run dev
+```
+
+---
+
+## 📁 Estructura del proyecto
+
+```
+kairos/
+├── app/
+│   ├── Http/
+│   │   ├── Controllers/           # 10+ Controladores (Factura, Compra, etc.)
+│   │   └── Middleware/            # Autenticación y permisos
+│   ├── Models/                    # 13 Modelos Eloquent
+│   └── Traits/                    # Funcionalidad compartida
+│
+├── database/
+│   ├── migrations/                # 20 Migraciones (schema)
+│   ├── factories/                 # Factories para testing
+│   └── seeders/                   # Datos iniciales
+│
+├── resources/
+│   ├── views/                     # 43 Plantillas Blade
+│   │   ├── dashboard/
+│   │   ├── facturas/
+│   │   ├── inventario/
+│   │   ├── cartera/
+│   │   └── auth/
+│   ├── js/                        # Entry point Vite
+│   └── sass/                      # Estilos SCSS
+│
+├── public/
+│   ├── backend/                   # AdminLTE + Plugins
+│   └── pdf/                       # PDFs generados
+│
+├── routes/
+│   └── web.php                    # Definición de rutas
+│
+├── tests/
+│   └── Feature/                   # Tests PestPHP
+│
+└── config/                        # Configuración de la app
+```
+
+---
+
+## 📊 Módulos
+
+| Módulo | Rutas | Funcionalidad |
+|---|---|---|
+| 🏠 **Dashboard** | `/home` | KPIs, gráficas, alertas |
+| 📦 **Productos** | `/productos` | CRUD, stock, precios múltiples |
+| 👥 **Clientes** | `/clientes` | Gestión con datos tributarios |
+| 🏭 **Proveedores** | `/proveedores` | Base de proveedores |
+| 💼 **Vendedores** | `/vendedores` | Equipo comercial |
+| 📄 **Facturas** | `/facturas` | Emisión, PDF, estados |
+| 📥 **Compras** | `/compras` | Órdenes, actualización stock |
+| 💰 **Cartera Clientes** | `/carteraClientes` | Cuentas por cobrar + abonos |
+| 💳 **Cartera Proveedores** | `/carteraProveedores` | Cuentas por pagar + abonos |
+| 📋 **Movimientos** | `/movimientos` | Auditoría de inventario |
+
+> Todas las rutas requieren autenticación
+
+---
+
+## 🧪 Testing
+
+```bash
+# Ejecutar todos los tests
+php artisan test
+
+# Con cobertura
+php artisan test --coverage
+
+# Test específico
+php artisan test tests/Feature/FacturaTest.php
+```
+
+---
+
+## 🎯 Decisiones técnicas
+
+### 1️⃣ Laravel 11 + PHP 8.2
+- **Razón:** Framework moderno, robusto y con comunidad activa
+- **Ventaja:** Eloquent ORM reduce código boilerplate, migrations versionan schema, middleware simplifican autenticación
+
+### 2️⃣ Transacciones ACID en operaciones críticas
+```php
+DB::transaction(function () {
+    $factura->save();
+    $movimiento->save();
+    // Si falla alguna, se revierte todo automáticamente
+});
+```
+- **Razón:** Evita inconsistencias — si falla la creación de movimiento, la factura no se crea
+
+### 3️⃣ Polimorfismo en Abonos
+```php
+class Abono extends Model {
+    public function pagable() {
+        return $this->morphTo();
+    }
+}
+```
+- **Razón:** Un modelo para pagos de clientes Y proveedores. Escalable y sin duplicación
+
+### 4️⃣ Eager Loading en Dashboard
+```php
+Factura::with('cliente')
+    ->selectRaw('...') // Solo campos necesarios
+    ->get();
+```
+- **Razón:** Dashboard con 100+ registros sería lento sin optimización
+
+### 5️⃣ PDFs con Blade
+- **Razón:** Reutilizar vistas existentes, no depender de librerías externas en runtime
+
+### 6️⃣ Vite + HMR
+- **Razón:** Desarrollo ágil con recarga automática de estilos y JS
+
+---
+
+## 🔒 Producción
+
+```bash
+# Antes de desplegar:
+
+# 1. Seguridad
+- Eliminar ruta /kairos-setup-install
+- APP_ENV=production
+- APP_DEBUG=false
+
+# 2. Performance
+php artisan config:cache
+php artisan route:cache
+
+# 3. Email
+# Configurar MAIL_* en .env con servidor real
+
+# 4. Backups
+# Automatizar backups de base de datos
+```
+
+---
+
+## 📚 Aprendizajes clave
+
+Este proyecto me permitió profundizar en:
+
+✔️ **Arquitectura MVC escalable** — Separación de responsabilidades clara  
+✔️ **Transacciones de base de datos** — Garantizar integridad en operaciones críticas  
+✔️ **Polimorfismo en ORM** — Reutilizar lógica con Eloquent  
+✔️ **Query optimization** — Eager loading y selectRaw para eliminar N+1 queries  
+✔️ **Testing con PestPHP** — Framework moderno y sintaxis fluida  
+✔️ **Vite + HMR** — Desarrollo frontend ágil con recarga en caliente  
+✔️ **PDF generation** — Generar documentos dinámicos sin dependencias externas
+
+---
+
+## 🤝 Cómo contribuir
+
+Si encuentras bugs o tienes sugerencias:
+
+1. Fork el repositorio
+2. Crea una rama (`git checkout -b feature/mi-feature`)
+3. Commit tus cambios (`git commit -m 'Add: mi feature'`)
+4. Push a la rama (`git push origin feature/mi-feature`)
+5. Abre un Pull Request
+
+---
+
+## 📝 Licencia
+
+Este proyecto está bajo licencia **MIT**. Ver `LICENSE` para más detalles.
+
+---
+
+## 👨‍💻 Autor
+
+**Luisa** — Full-Stack Developer | Laravel | PHP | PostgreSQL
+
+- 🔗 [LinkedIn](https://www.linkedin.com/in/luisa-fernanda-ovallos-carrascal-237155357/)
+- 💻 [GitHub](https://github.com/LuisaFernanda-1/)
+
+
+---
+
+<div align="center">
+
+**⭐ Si te gustó este proyecto, considera darle una estrella en GitHub**
+
+Hecho con ❤️ en Colombia
+
+</div>
