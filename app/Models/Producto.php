@@ -44,4 +44,14 @@ class Producto extends Model
     {
         return $this->belongsTo(User::class, 'registrado_por');
     }
+
+    public function movimientos()
+    {
+        return $this->hasMany(MovimientoStock::class, 'producto_id');
+    }
+
+    public function estaStockBajo(): bool
+    {
+        return $this->stockActual <= $this->stockMinimo;
+    }
 }

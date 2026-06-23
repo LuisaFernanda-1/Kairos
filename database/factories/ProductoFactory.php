@@ -3,21 +3,26 @@
 namespace Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
+use App\Models\Proveedor;
+use App\Models\User;
 
 class ProductoFactory extends Factory
 {
     public function definition()
     {
         return [
-            'proveedor_id' => \App\Models\Proveedor::inRandomOrder()->first()->id,
-            'nombre' => $this->faker->word,
-            'gramaje' => $this->faker->randomFloat(2, 0.1, 1000),
+            'proveedor_id' => Proveedor::inRandomOrder()->first()->id,
+            'nombre' => $this->faker->word(),
+
             'precio_compra' => $this->faker->randomFloat(2, 1, 100),
-            'precio_venta' => $this->faker->randomFloat(2, 1.5, 150),
+            'precio_venta1' => $this->faker->randomFloat(2, 1.5, 150),
+            'precio_venta2' => $this->faker->randomFloat(2, 1.5, 150),
+            'precio_venta3' => $this->faker->randomFloat(2, 1.5, 150),
+
             'stockActual' => $this->faker->numberBetween(0, 500),
             'stockMinimo' => 10,
-            'estado' => $this->faker->boolean(),
-            'registrado_por' => \App\Models\User::inRandomOrder()->first()->id,
+            'estado' => 1,
+            'registrado_por' => User::inRandomOrder()->first()->id,
         ];
     }
 }

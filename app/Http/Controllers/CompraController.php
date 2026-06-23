@@ -6,7 +6,7 @@ use App\Models\Compra;
 use App\Models\Proveedor;
 use App\Models\Producto;
 use App\Models\CarteraProveedor;
-use App\Models\DetalleCompra;
+use App\Models\MovimientoStock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Database\QueryException;
@@ -23,8 +23,11 @@ class CompraController extends Controller
 
     public function create()
     {
-        $proveedores = Proveedor::all();
-        $productos = Producto::all(); // Productos iniciales (se filtran por AJAX)
+        $proveedores = Proveedor::where('estado', 1)->select('id', 'nombre')->orderBy('nombre')->get();
+        $productos   = Producto::where('estado', 1)
+                        ->select('id', 'nombre', 'precio_compra', 'proveedor_id', 'stockActual')
+                        ->orderBy('nombre')
+                        ->get();
 
         return view('compras.create', compact('proveedores', 'productos'));
     }
@@ -35,56 +38,68 @@ class CompraController extends Controller
 
         try {
             $validated = $request->validate([
-                'proveedor_id' => 'required|exists:proveedores,id',
-                'fecha_compra' => 'required|date',
-                'total' => 'required|numeric|min:0',
-                'detalles' => 'required|array|min:1',
-                'detalles.*.producto_id' => 'required|exists:productos,id',
-                'detalles.*.cantidad' => 'required|numeric|min:1',
+                'proveedor_id'               => 'required|exists:proveedores,id',
+                'fecha_compra'               => 'required|date|before_or_equal:today',
+                'detalles'                   => 'required|array|min:1',
+                'detalles.*.producto_id'     => 'required|exists:productos,id',
+                'detalles.*.cantidad'        => 'required|numeric|min:1',
                 'detalles.*.precio_unitario' => 'required|numeric|min:0',
             ]);
 
-            // Crear compra
+            // Calcular total server-side
+            $totalCompra = collect($validated['detalles'])->sum(fn($d) => $d['cantidad'] * $d['precio_unitario']);
+
             $compra = Compra::create([
-                'proveedor_id' => $request->proveedor_id,
-                'fecha_compra' => $request->fecha_compra,
-                'total_compra' => $request->total,
-                'estado' => 1,
+                'proveedor_id'   => $request->proveedor_id,
+                'fecha_compra'   => $request->fecha_compra,
+                'total_compra'   => $totalCompra,
+                'estado'         => 1,
                 'registrado_por' => auth()->id(),
             ]);
 
-            // Agregar detalles
             foreach ($validated['detalles'] as $detalle) {
                 $compra->detallesCompra()->create([
-                    'producto_id' => $detalle['producto_id'],
-                    'cantidad' => $detalle['cantidad'],
+                    'producto_id'    => $detalle['producto_id'],
+                    'cantidad'       => $detalle['cantidad'],
                     'precio_unitario' => $detalle['precio_unitario'],
-                    'subtotal' => $detalle['cantidad'] * $detalle['precio_unitario'],
+                    'subtotal'       => $detalle['cantidad'] * $detalle['precio_unitario'],
                 ]);
 
-                // Actualizar stock del producto
-                $producto = Producto::find($detalle['producto_id']);
-                $producto->stockActual += $detalle['cantidad'];
+                $producto   = Producto::find($detalle['producto_id']);
+                $stockAntes = $producto->stockActual;
+                $producto->stockActual  += $detalle['cantidad'];
+                $producto->precio_compra = $detalle['precio_unitario'];
                 $producto->save();
+
+                MovimientoStock::create([
+                    'producto_id'     => $producto->id,
+                    'tipo'            => 'entrada',
+                    'cantidad'        => $detalle['cantidad'],
+                    'stock_antes'     => $stockAntes,
+                    'stock_despues'   => $producto->stockActual,
+                    'referencia_tipo' => 'compra',
+                    'referencia_id'   => $compra->id,
+                    'registrado_por'  => auth()->id(),
+                ]);
             }
 
-            // CREAR REGISTRO EN CARTERA PROVEEDOR (NUEVO)
+            // Bug fix: monto_total ahora se asigna correctamente
             CarteraProveedor::create([
-                'compra_id' => $compra->id,
-                'saldo_pendiente' => $compra->total_compra, // El saldo inicial es el total de la compra
-                'estado' => true // Estado activo
+                'compra_id'        => $compra->id,
+                'monto_total'      => $totalCompra,
+                'saldo_pendiente'  => $totalCompra,
+                'estado'           => true,
+                'fecha_vencimiento'=> \Carbon\Carbon::parse($request->fecha_compra)->addDays(30),
             ]);
 
             DB::commit();
 
             return redirect()->route('compras.index')
-                ->with('success', 'Compra registrada correctamente con ID: ' . $compra->id);
+                ->with('success', 'Compra #' . $compra->id . ' registrada. Total: $' . number_format($totalCompra, 0, ',', '.'));
 
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
-            return redirect()->back()
-                ->withErrors($e->validator)
-                ->withInput();
+            return redirect()->back()->withErrors($e->validator)->withInput();
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -95,6 +110,12 @@ class CompraController extends Controller
         }
     }
 
+    public function show(Compra $compra)
+    {
+        $compra->load(['proveedor', 'detallesCompra.producto', 'carteraProveedor', 'usuario']);
+        return view('compras.show', compact('compra'));
+    }
+
     public function destroy(Compra $compra)
     {
         try {
@@ -102,10 +123,10 @@ class CompraController extends Controller
             return redirect()->route('compras.index')->with('successMsg', 'El registro se eliminó exitosamente');
         } catch (QueryException $e) {
             Log::error('Error al eliminar la compra: ' . $e->getMessage());
-            return redirect()->route('compras.index')->withErrors('El registro que desea eliminar tiene información relacionada. Comuníquese con el Administrador');
-        } catch (Exception $e) {
+            return redirect()->route('compras.index')->withErrors('El registro tiene información relacionada. Comuníquese con el Administrador');
+        } catch (\Exception $e) {
             Log::error('Error inesperado al eliminar la compra: ' . $e->getMessage());
-            return redirect()->route('compras.index')->withErrors('Ocurrió un error inesperado al eliminar el registro. Comuníquese con el Administrador');
+            return redirect()->route('compras.index')->withErrors('Error inesperado al eliminar. Comuníquese con el Administrador');
         }
     }
 
@@ -123,10 +144,13 @@ class CompraController extends Controller
         return $pdf->stream('compra_' . $compra->id . '.pdf');
     }
 
-    // Método para obtener productos por proveedor (AJAX)
     public function productosPorProveedor($proveedorId)
     {
-        $productos = Producto::where('proveedor_id', $proveedorId)->get();
+        $productos = Producto::where('proveedor_id', $proveedorId)
+            ->where('estado', 1)
+            ->select('id', 'nombre', 'precio_compra', 'stockActual')
+            ->orderBy('nombre')
+            ->get();
         return response()->json($productos);
     }
 }

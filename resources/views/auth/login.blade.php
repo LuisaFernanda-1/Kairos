@@ -1,77 +1,82 @@
-@extends('layouts.appAuth')
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Iniciar sesión — {{ config('app.name', 'Kairos') }}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ asset('css/auth.css') }}">
+</head>
+<body>
+    <div class="auth-container">
 
-@push('styles')
-    <link href="{{ asset('css/login.css') }}" rel="stylesheet">
-@endpush
+        <div class="auth-logo">
+            <img src="{{ asset('img/kairosimg.jpeg') }}" alt="Logo Kairos">
+        </div>
 
-@section('content')
-<div class="login-box">
-    <div class="login-logo">
-        <img src="{{ asset('img/kairosimg.jpeg') }}" alt="Logo" class="profile-img">
-    </div>
-
-    <div class="card custom-card">
-        <div class="card-body login-card-body">
-            <p class="login-box-msg">{{ __('Iniciar sesión') }}</p>
+        <div class="auth-card">
+            <p class="auth-card-title">Bienvenido de nuevo</p>
+            <p class="auth-card-subtitle">Inicia sesión en tu cuenta Kairos</p>
 
             <form method="POST" action="{{ route('login') }}">
                 @csrf
 
-                <div class="input-group mb-3">
-                    <input id="email" type="email"
-                        class="form-control @error('email') is-invalid @enderror"
-                        name="email" value="{{ old('email') }}" required autocomplete="email" autofocus
-                        placeholder="Correo electrónico">
-                    <div class="input-group-append">
-                        <div class="input-group-text">
-                            <span class="fas fa-envelope"></span>
-                        </div>
+                <div class="auth-field">
+                    <label for="email">Correo electrónico</label>
+                    <div class="auth-input-wrap">
+                        <i class="fas fa-envelope"></i>
+                        <input id="email" type="email" name="email"
+                            value="{{ old('email') }}"
+                            placeholder="correo@ejemplo.com"
+                            class="{{ $errors->has('email') ? 'is-invalid' : '' }}"
+                            required autofocus autocomplete="email">
                     </div>
                     @error('email')
-                        <span class="invalid-feedback d-block" role="alert">
-                            <strong>{{ $message }}</strong>
-                        </span>
+                        <p class="auth-error">{{ $message }}</p>
                     @enderror
                 </div>
 
-                <div class="input-group mb-3">
-                    <input id="password" type="password"
-                        class="form-control @error('password') is-invalid @enderror"
-                        name="password" required autocomplete="current-password"
-                        placeholder="Contraseña">
-                    <div class="input-group-append">
-                        <div class="input-group-text">
-                            <span class="fas fa-lock"></span>
-                        </div>
+                <div class="auth-field">
+                    <label for="password">Contraseña</label>
+                    <div class="auth-input-wrap">
+                        <i class="fas fa-lock"></i>
+                        <input id="password" type="password" name="password"
+                            placeholder="Tu contraseña"
+                            class="{{ $errors->has('password') ? 'is-invalid' : '' }}"
+                            required autocomplete="current-password">
                     </div>
                     @error('password')
-                        <span class="invalid-feedback d-block" role="alert">
-                            <strong>{{ $message }}</strong>
-                        </span>
+                        <p class="auth-error">{{ $message }}</p>
                     @enderror
                 </div>
 
-                <div class="row">
-                    <div class="col-12">
-                        <button type="submit" class="btn btn-primary btn-block">Iniciar Sesión</button>
-                    </div>
+                <div class="auth-check-row">
+                    <input type="checkbox" id="remember" name="remember"
+                        {{ old('remember') ? 'checked' : '' }}>
+                    <label for="remember">Recordar sesión</label>
                 </div>
+
+                <button type="submit" class="auth-btn">
+                    <i class="fas fa-sign-in-alt"></i>
+                    <span>Iniciar sesión</span>
+                </button>
             </form>
 
-            <p class="mb-1 mt-3">
-                @if (Route::has('password.request'))
-                    <a class="enlace-negro" href="{{ route('password.request') }}">
-                        ¿Olvidaste tu contraseña?
-                    </a>
-                @endif
-            </p>
+            <hr class="auth-divider">
 
-            <p class="mb-0">
-                <a class="enlace-negro" href="{{ route('register') }}">
-                    ¿No tienes una cuenta? Regístrate
+            <div class="auth-footer">
+                @if (Route::has('password.request'))
+                    <a href="{{ route('password.request') }}">¿Olvidaste tu contraseña?</a>
+                @endif
+                <p class="auth-muted">¿No tienes cuenta? <a href="{{ route('register') }}">Regístrate</a></p>
+                <a href="{{ url('/') }}">
+                    <i class="fas fa-arrow-left" style="font-size:0.75rem;"></i>
+                    Volver al inicio
                 </a>
-            </p>
+            </div>
         </div>
+
     </div>
-</div>
-@endsection
+</body>
+</html>

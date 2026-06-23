@@ -25,55 +25,38 @@ class ClienteController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'nombre' => 'required|string|max:255',
-            'nombre_tienda' => 'required|string|max:255',
-            'telefono' => 'nullable|string|max:20',
+            'nombre'             => 'required|string|max:255',
+            'nombre_tienda'      => 'required|string|max:255',
+            'tipo_persona'       => 'required|in:Natural,Jurídica',
+            'regimen_tributario' => 'required|string|max:100',
+            'nit'                => 'required|string|max:50|unique:clientes,nit',
+            'telefono'           => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:255',
-            'direccion' => 'nullable|string|max:255',
-            'nit' => 'required|string|max:50',
-            'estado' => 'required|boolean',
-            'registrado_por' => 'required|integer',
+            'direccion'          => 'nullable|string|max:255',
+            'municipio'          => 'nullable|string|max:100',
+            'estado'             => 'required|boolean',
         ]);
 
         try {
             Cliente::create([
-                'nombre' => $request->nombre,
-                'nombre_tienda' => $request->nombre_tienda,
-                'telefono' => $request->telefono,
+                'nombre'             => $request->nombre,
+                'nombre_tienda'      => $request->nombre_tienda,
+                'tipo_persona'       => $request->tipo_persona,
+                'regimen_tributario' => $request->regimen_tributario,
+                'nit'                => $request->nit,
+                'telefono'           => $request->telefono,
                 'correo_electronico' => $request->correo_electronico,
-                'direccion' => $request->direccion,
-                'nit' => $request->nit,
-                'estado' => $request->estado,
-                'registrado_por' => $request->registrado_por,
+                'direccion'          => $request->direccion,
+                'municipio'          => $request->municipio,
+                'estado'             => $request->estado,
+                'registrado_por'     => Auth::id(),
             ]);
 
-            return redirect()->route('clientes.index')->with('successMsg', 'El cliente fue registrado exitosamente');
+            return redirect()->route('clientes.index')->with('successMsg', 'Cliente registrado exitosamente.');
         } catch (Exception $e) {
             Log::error('Error al crear cliente: ' . $e->getMessage());
-            return redirect()->back()->withErrors('Ocurrió un error al guardar el cliente. Intenta nuevamente.')->withInput();
+            return redirect()->back()->withErrors('Ocurrió un error al guardar el cliente.')->withInput();
         }
-    }
-
-
-    public function destroy(Cliente $cliente)
-    {
-        try {
-            $cliente->delete();
-            return redirect()->route('clientes.index')->with('successMsg', 'El cliente fue eliminado exitosamente');
-        } catch (QueryException $e) {
-            Log::error('Error al eliminar cliente: ' . $e->getMessage());
-            return redirect()->route('clientes.index')->withErrors('El cliente tiene información relacionada. No puede ser eliminado.');
-        } catch (Exception $e) {
-            Log::error('Error inesperado al eliminar cliente: ' . $e->getMessage());
-            return redirect()->route('clientes.index')->withErrors('Ocurrió un error inesperado al eliminar el cliente.');
-        }
-    }
-
-    public function cambioestadocliente(Request $request)
-    {
-        $cliente = Cliente::find($request->id);
-        $cliente->estado = $request->estado;
-        $cliente->save();
     }
 
     public function show($id)
@@ -91,29 +74,58 @@ class ClienteController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'nombre' => 'required|string|max:255',
-            'nombre_tienda' => 'required|string|max:255',
-            'telefono' => 'nullable|string|max:20',
+            'nombre'             => 'required|string|max:255',
+            'nombre_tienda'      => 'required|string|max:255',
+            'tipo_persona'       => 'required|in:Natural,Jurídica',
+            'regimen_tributario' => 'required|string|max:100',
+            'nit'                => 'required|string|max:50|unique:clientes,nit,' . $id,
+            'telefono'           => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:255',
-            'direccion' => 'nullable|string|max:255',
-            'estado' => 'required|in:0,1',
+            'direccion'          => 'nullable|string|max:255',
+            'municipio'          => 'nullable|string|max:100',
+            'estado'             => 'required|in:0,1',
         ]);
 
         try {
             $cliente = Cliente::findOrFail($id);
             $cliente->update([
-                'nombre' => $request->nombre,
-                'nombre_tienda' => $request->nombre_tienda,
-                'telefono' => $request->telefono,
+                'nombre'             => $request->nombre,
+                'nombre_tienda'      => $request->nombre_tienda,
+                'tipo_persona'       => $request->tipo_persona,
+                'regimen_tributario' => $request->regimen_tributario,
+                'nit'                => $request->nit,
+                'telefono'           => $request->telefono,
                 'correo_electronico' => $request->correo_electronico,
-                'direccion' => $request->direccion,
-                'estado' => $request->estado,
+                'direccion'          => $request->direccion,
+                'municipio'          => $request->municipio,
+                'estado'             => $request->estado,
             ]);
 
-            return redirect()->route('clientes.index')->with('successMsg', 'El cliente fue actualizado exitosamente');
+            return redirect()->route('clientes.index')->with('successMsg', 'Cliente actualizado exitosamente.');
         } catch (Exception $e) {
             Log::error('Error al actualizar cliente: ' . $e->getMessage());
-            return redirect()->back()->withErrors('Ocurrió un error al actualizar el cliente. Intenta nuevamente.')->withInput();
+            return redirect()->back()->withErrors('Ocurrió un error al actualizar el cliente.')->withInput();
         }
+    }
+
+    public function destroy(Cliente $cliente)
+    {
+        try {
+            $cliente->delete();
+            return redirect()->route('clientes.index')->with('successMsg', 'Cliente eliminado exitosamente.');
+        } catch (QueryException $e) {
+            Log::error('Error al eliminar cliente: ' . $e->getMessage());
+            return redirect()->route('clientes.index')->withErrors('El cliente tiene información relacionada y no puede ser eliminado.');
+        } catch (Exception $e) {
+            Log::error('Error inesperado al eliminar cliente: ' . $e->getMessage());
+            return redirect()->route('clientes.index')->withErrors('Error inesperado al eliminar el cliente.');
+        }
+    }
+
+    public function cambioestadocliente(Request $request)
+    {
+        $cliente = Cliente::find($request->id);
+        $cliente->estado = $request->estado;
+        $cliente->save();
     }
 }

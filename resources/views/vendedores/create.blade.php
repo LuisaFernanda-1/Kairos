@@ -1,69 +1,146 @@
 @extends('layouts.app')
 
-@section('title', 'Registrar Vendedor')
+@section('title', 'Nuevo Vendedor')
 
 @section('content')
-<div class="content-wrapper bg-white">
-    <section class="content-header text-center py-4">
-        <div class="container-fluid">
-            <h1 class="text-dark font-weight-bold">
-                <span class="border-bottom border-warning pb-2">
-                    <i class="fas fa-user-plus mr-2"></i>REGISTRAR VENDEDOR
-                </span>
-            </h1>
+<div class="content-wrapper">
+<div style="padding: 1.5rem;">
+
+    <div class="page-header-card">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h1 class="page-title"><i class="fas fa-user-plus"></i> Nuevo Vendedor</h1>
+                <p class="page-subtitle">Complete el formulario para registrar un nuevo vendedor</p>
+            </div>
+            <div class="col-md-4 text-right">
+                <a href="{{ route('vendedores.index') }}" class="btn-back">
+                    <i class="fas fa-arrow-left"></i><span>Volver al Listado</span>
+                </a>
+            </div>
         </div>
-    </section>
+    </div>
 
-    <section class="content">
-        <div class="container-fluid">
-            @include('layouts.partial.msg')
+    @include('layouts.partial.msg')
 
-            <div class="card border-dark shadow-lg">
-                <div class="card-header bg-black text-warning py-2">
-                    <h5 class="mb-0"><i class="fas fa-plus-circle mr-2"></i>Nuevo Vendedor</h5>
-                </div>
+    <form method="POST" action="{{ route('vendedores.store') }}">
+        @csrf
 
-                <div class="card-body">
-                    <form action="{{ route('vendedores.store') }}" method="POST">
-                        @csrf
+        {{-- Información del Vendedor --}}
+        <div class="row">
+            <div class="col-12">
+                <div class="form-card">
+                    <div class="form-card-header">
+                        <h4 class="form-card-title">
+                            <i class="fas fa-user-tie"></i>
+                            Información del Vendedor
+                        </h4>
+                    </div>
+                    <div class="form-card-body">
+                        <div class="row">
+                            <!-- Nombre -->
+                            <div class="col-md-6 mb-3">
+                                <div class="form-group-modern">
+                                    <label class="form-label-modern">
+                                        <i class="fas fa-user text-primary"></i>
+                                        Nombre Completo
+                                        <span class="required-star">*</span>
+                                    </label>
+                                    <input type="text"
+                                           name="nombre"
+                                           class="form-control form-control-modern @error('nombre') is-invalid @enderror"
+                                           value="{{ old('nombre') }}"
+                                           placeholder="Ej: Juan Pérez García"
+                                           required>
+                                    @error('nombre')
+                                        <span class="error-text">{{ $message }}</span>
+                                    @enderror
+                                </div>
+                            </div>
 
-                        <div class="form-group">
-                            <label for="nombre" class="text-dark font-weight-bold">Nombre:</label>
-                            <input type="text" name="nombre" class="form-control" required>
+                            <!-- Teléfono -->
+                            <div class="col-md-6 mb-3">
+                                <div class="form-group-modern">
+                                    <label class="form-label-modern">
+                                        <i class="fas fa-phone text-success"></i>
+                                        Teléfono
+                                    </label>
+                                    <input type="text"
+                                           name="telefono"
+                                           class="form-control form-control-modern @error('telefono') is-invalid @enderror"
+                                           value="{{ old('telefono') }}"
+                                           placeholder="Ej: 3101234567">
+                                    @error('telefono')
+                                        <span class="error-text">{{ $message }}</span>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <!-- Correo Electrónico -->
+                            <div class="col-md-12 mb-3">
+                                <div class="form-group-modern">
+                                    <label class="form-label-modern">
+                                        <i class="fas fa-envelope text-warning"></i>
+                                        Correo Electrónico
+                                    </label>
+                                    <input type="email"
+                                           name="correo_electronico"
+                                           class="form-control form-control-modern @error('correo_electronico') is-invalid @enderror"
+                                           value="{{ old('correo_electronico') }}"
+                                           placeholder="Ej: vendedor@email.com">
+                                    @error('correo_electronico')
+                                        <span class="error-text">{{ $message }}</span>
+                                    @enderror
+                                </div>
+                            </div>
                         </div>
-
-                        <div class="form-group">
-                            <label for="telefono" class="text-dark font-weight-bold">Teléfono:</label>
-                            <input type="text" name="telefono" class="form-control" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="correo_electronico" class="text-dark font-weight-bold">Correo electrónico:</label>
-                            <input type="email" name="correo_electronico" class="form-control" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="estado" class="text-dark font-weight-bold">Estado:</label>
-                            <select name="estado" class="form-control" required>
-                                <option value="1">Activo</option>
-                                <option value="0">Inactivo</option>
-                            </select>
-                        </div>
-
-                        {{-- Botones --}}
-                        <div class="text-right mt-4">
-                            <a href="{{ route('vendedores.index') }}" class="btn btn-outline-secondary mr-2">
-                                <i class="fas fa-arrow-left mr-1"></i> Volver
-                            </a>
-                            <button type="submit" class="btn btn-outline-warning">
-                                <i class="fas fa-save mr-1"></i> Guardar
-                            </button>
-                        </div>
-                    </form>
+                    </div>
                 </div>
             </div>
-
         </div>
-    </section>
+
+        {{-- Campos Ocultos --}}
+        <input type="hidden" name="estado" value="1">
+        <input type="hidden" name="fecha_registro" value="{{ now()->format('Y-m-d') }}">
+        <input type="hidden" name="registrado_por" value="{{ Auth::user()->id }}">
+
+        {{-- Botones de Acción --}}
+        <div class="row mt-4 mb-4">
+            <div class="col-12">
+                <div class="action-buttons-container">
+                    <button type="submit" class="btn-save-modern">
+                        <i class="fas fa-save"></i>
+                        <span>Guardar Vendedor</span>
+                    </button>
+                    <a href="{{ route('vendedores.index') }}" class="btn-cancel-modern">
+                        <i class="fas fa-times"></i>
+                        <span>Cancelar</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </form>
+
 </div>
+</div>
+
+<style>
+.form-card { background: white; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.05); overflow: hidden; margin-bottom: 0; }
+.form-card-header { background: #fff; border-bottom: 2px solid #f3f4f6; border-left: 4px solid #cfa63b; padding: 1.1rem 1.5rem; }
+.form-card-title { color: #111827; font-size: 1rem; font-weight: 700; margin: 0; display: flex; align-items: center; }
+.form-card-title i { color: #cfa63b; margin-right: 0.45rem; font-size: .9rem; }
+.form-card-body { padding: 1.75rem 1.5rem; }
+.form-label-modern { font-weight: 600; color: #2c3e50; margin-bottom: 0.5rem; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
+.required-star { color: #e74c3c; font-weight: 700; }
+.form-control-modern { border: 2px solid #e9ecef; border-radius: 8px; padding: 0.6rem 1rem; font-size: 0.9rem; transition: all 0.3s ease; width: 100%; }
+.form-control-modern:focus { border-color: #cfa63b; box-shadow: 0 0 0 0.2rem rgba(207,166,59,0.15); outline: none; }
+.error-text { display: block; color: #e74c3c; font-size: 0.85rem; margin-top: 0.4rem; }
+.action-buttons-container { background: white; padding: 1.25rem 1.5rem; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.05); display: flex; gap: 0.75rem; justify-content: center; }
+.btn-save-modern { background: linear-gradient(135deg, #cfa63b 0%, #e0bf6b 100%); border: none; color: white; padding: 0.75rem 2.25rem; border-radius: 10px; font-weight: 700; font-size: .9rem; transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.6rem; cursor: pointer; box-shadow: 0 4px 14px rgba(207,166,59,0.3); }
+.btn-save-modern:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(207,166,59,0.4); color: white; }
+.btn-cancel-modern { background: white; border: 2px solid #e9ecef; color: #495057; padding: 0.8rem 2.5rem; border-radius: 10px; font-weight: 700; font-size: 1rem; transition: all 0.3s ease; display: inline-flex; align-items: center; gap: 0.75rem; text-decoration: none; }
+.btn-cancel-modern:hover { background: #e74c3c; border-color: #e74c3c; color: white; transform: translateY(-3px); box-shadow: 0 6px 20px rgba(231,76,60,0.3); text-decoration: none; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 768px) { .form-card-body { padding: 1.5rem 1rem; } .action-buttons-container { flex-direction: column; } .btn-save-modern, .btn-cancel-modern { width: 100%; justify-content: center; } }
+</style>
 @endsection

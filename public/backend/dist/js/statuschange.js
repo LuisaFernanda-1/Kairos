@@ -1,63 +1,59 @@
 $(document).ready(function () {
-    // Inicializar DataTable para example1 si es necesario
-    $("#example1").DataTable();
+    $(document).on('change', '.toggle-class', function () {
+        var $toggle    = $(this);
+        var isChecked  = $toggle.prop('checked');
+        var elementType = $toggle.data('type');
+        var elementId   = $toggle.attr('data-id');
+        var url;
 
-    // Manejar el evento de cambio para cualquier elemento con la clase toggle-class
-    $('#example1').on('change', '.toggle-class', function () {
-        var isChecked = $(this).prop('checked'); // Verificar si el checkbox está marcado o desmarcado
-        var elementType = $(this).data('type'); // Obtener el tipo de elemento (país, departamento, ciudad, etc.)
-        var elementId = $(this).attr('data-id'); // Obtener el ID del elemento
-        var url; // Determinar la URL y los datos según el tipo de elemento
-
-        // Configurar la URL y los datos según el tipo de elemento
         switch (elementType) {
-            case 'producto':
-                url = 'cambioestadoproducto'; // URL para productos
-                break;
-            case 'cliente':
-                url = 'cambioestadocliente';
-                break;
-            case 'proveedor':
-                url = 'cambioestadoproveedor'; // URL para proveedores
-                break;
-
-            case 'vendedor':
-                url = 'cambioestadovendedor';
-                break;
-            case 'factura':
-                url = 'cambioestadofactura';
-                break;
-            case 'compra':
-                url = 'cambioestadocompra';
-                break;
-            case 'carteraproveedor':
-                url = 'cambioestadocarteraproveedor';
-                break;
-            case 'carteracliente':
-                url = 'cambioestadocarteracliente';
-                break;
-
-            default:
-                return; // Salir de la función si el tipo de elemento no es válido
+            case 'producto':         url = 'cambioestadoproducto';        break;
+            case 'cliente':          url = 'cambioestadocliente';          break;
+            case 'proveedor':        url = 'cambioestadoproveedor';        break;
+            case 'vendedor':         url = 'cambioestadovendedor';         break;
+            case 'factura':          url = 'cambioestadofactura';          break;
+            case 'compra':           url = 'cambioestadocompra';           break;
+            case 'carteraproveedor': url = 'cambioestadocarteraproveedor'; break;
+            case 'carteracliente':   url = 'cambioestadocarteracliente';   break;
+            default: return;
         }
 
-        // Realizar la solicitud AJAX con la URL y los datos configurados
         $.ajax({
             type: "GET",
             dataType: "json",
             url: url,
-            data: {
-                'estado': isChecked ? 1 : 0, // Estado (1 para marcado, 0 para desmarcado)
-                'id': elementId // ID del elemento
-            },
+            data: { 'estado': isChecked ? 1 : 0, 'id': elementId },
             success: function (data) {
-                console.log('Se ha cambiado el estado del ${elementType} correctamente.');
-                // Realizar acciones adicionales después del éxito de la solicitud AJAX
-                console.log('Respuesta del servidor:', data);
+                if (data && data.success === false) {
+                    // Revertir el toggle a su estado anterior
+                    $toggle.prop('checked', !isChecked);
+                    if ($toggle.data('bs.toggle')) {
+                        $toggle.bootstrapToggle(isChecked ? 'off' : 'on');
+                    }
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Acción no permitida',
+                        text: data.message || 'No se puede realizar este cambio.',
+                        confirmButtonColor: '#cfa63b',
+                        confirmButtonText: 'Entendido'
+                    });
+                }
             },
-            error: function (xhr, status, error) {
-                console.error('Error al cambiar el estado del ${elementType}: ${error}');
-                // Manejar errores de la solicitud AJAX si es necesario
+            error: function (xhr) {
+                var resp = {};
+                try { resp = JSON.parse(xhr.responseText); } catch (e) {}
+                // Revertir el toggle
+                $toggle.prop('checked', !isChecked);
+                if ($toggle.data('bs.toggle')) {
+                    $toggle.bootstrapToggle(isChecked ? 'off' : 'on');
+                }
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: resp.message || 'Ocurrió un error al cambiar el estado.',
+                    confirmButtonColor: '#cfa63b',
+                    confirmButtonText: 'Cerrar'
+                });
             }
         });
     });

@@ -34,6 +34,7 @@ class ProductoController extends Controller
             'precio_venta2' => 'nullable|string',
             'precio_venta3' => 'nullable|string',
             'stockActual' => 'required|integer',
+            'stockMinimo' => 'required|integer',
             'proveedor_id' => 'required|exists:proveedores,id',
             'estado' => 'required|boolean',
         ]);
@@ -43,8 +44,6 @@ class ProductoController extends Controller
         $validated['precio_venta1'] = (float) str_replace(['.', ','], ['', '.'], $validated['precio_venta1']);
         $validated['precio_venta2'] = $validated['precio_venta2'] ? (float) str_replace(['.', ','], ['', '.'], $validated['precio_venta2']) : null;
         $validated['precio_venta3'] = $validated['precio_venta3'] ? (float) str_replace(['.', ','], ['', '.'], $validated['precio_venta3']) : null;
-
-        $validated['stockMinimo'] = 0;
         $validated['registrado_por'] = Auth::user()->id;
 
         Producto::create($validated);
@@ -90,18 +89,15 @@ class ProductoController extends Controller
     {
         $validated = $request->validate([
             'nombre' => 'required|string|max:255',
-            'precio_compra' => 'required|string',
             'precio_venta1' => 'required|string',
             'precio_venta2' => 'nullable|string',
             'precio_venta3' => 'nullable|string',
-            'stockActual' => 'required|integer',
-            'stockMinimo' => 'required|integer',
+            'stockMinimo' => 'required|integer|min:0',
             'proveedor_id' => 'required|exists:proveedores,id',
             'estado' => 'required|boolean',
         ]);
 
         // Limpiar puntos de miles y convertir a número
-        $validated['precio_compra'] = (float) str_replace(['.', ','], ['', '.'], $validated['precio_compra']);
         $validated['precio_venta1'] = (float) str_replace(['.', ','], ['', '.'], $validated['precio_venta1']);
         $validated['precio_venta2'] = $validated['precio_venta2'] ? (float) str_replace(['.', ','], ['', '.'], $validated['precio_venta2']) : null;
         $validated['precio_venta3'] = $validated['precio_venta3'] ? (float) str_replace(['.', ','], ['', '.'], $validated['precio_venta3']) : null;
@@ -110,6 +106,38 @@ class ProductoController extends Controller
         $producto->update($validated);
 
         return redirect()->route('productos.index')->with('successMsg', 'El producto fue actualizado correctamente');
+    }
+
+    public function quickStore(Request $request)
+    {
+        $validated = $request->validate([
+            'nombre'       => 'required|string|max:255',
+            'precio_venta1'=> 'required|numeric|min:0',
+            'precio_venta2'=> 'nullable|numeric|min:0',
+            'precio_venta3'=> 'nullable|numeric|min:0',
+            'stockMinimo'  => 'required|integer|min:0',
+            'proveedor_id' => 'required|exists:proveedores,id',
+        ]);
+
+        $producto = Producto::create([
+            'nombre'        => $validated['nombre'],
+            'precio_compra' => 0,
+            'precio_venta1' => $validated['precio_venta1'],
+            'precio_venta2' => $validated['precio_venta2'] ?? null,
+            'precio_venta3' => $validated['precio_venta3'] ?? null,
+            'stockActual'   => 0,
+            'stockMinimo'   => $validated['stockMinimo'],
+            'proveedor_id'  => $validated['proveedor_id'],
+            'estado'        => 1,
+            'registrado_por'=> Auth::id(),
+        ]);
+
+        return response()->json([
+            'id'           => $producto->id,
+            'nombre'       => $producto->nombre,
+            'precio_compra'=> 0,
+            'stockActual'  => 0,
+        ]);
     }
 
     public function getByProveedor($id)

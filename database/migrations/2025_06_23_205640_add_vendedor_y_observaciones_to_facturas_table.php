@@ -24,9 +24,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::disableForeignKeyConstraints();
         Schema::table('facturas', function (Blueprint $table) {
-        $table->dropForeign(['vendedor_id']);
-        $table->dropColumn(['vendedor_id', 'observaciones']);
-    });
+            $table->dropColumn(['vendedor_id', 'observaciones']);
+        });
+        Schema::enableForeignKeyConstraints();
     }
 };

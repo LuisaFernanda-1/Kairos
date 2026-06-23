@@ -14,8 +14,11 @@ class Cliente extends Model
 
     protected $fillable = [
         'nombre',
+        'tipo_persona',
+        'regimen_tributario',
         'telefono',
         'direccion',
+        'municipio',
         'nit',
         'correo_electronico',
         'estado',
@@ -27,10 +30,9 @@ class Cliente extends Model
     {
         return $this->hasMany(Factura::class, 'cliente_id');
     }
+
     public function registradoPor()
-{
-    return $this->belongsTo(User::class, 'registrado_por');
-}
-
-
+    {
+        return $this->belongsTo(User::class, 'registrado_por');
+    }
 }

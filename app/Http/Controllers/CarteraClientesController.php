@@ -1,93 +1,83 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\CarteraCliente;
+use App\Models\Abono;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Database\QueryException;
-use Exception;
 
-class CarteraClientesController extends Controller
-{
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        $cartera_clientes = CarteraCliente::all();
-        // dd($cartera_clientes); //para imprimir en pantalla
-        return view('carteraClientes.index',compact('cartera_clientes'));
+class CarteraClientesController extends Controller {
+
+    public function index() {
+        $cartera_clientes = CarteraCliente::with(['factura.cliente', 'abonos'])->get();
+        return view('carteraClientes.index', compact('cartera_clientes'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        return view('carteraClientes.create');
+    public function show(string $id) {
+        $cartera_cliente = CarteraCliente::with(['factura.cliente', 'abonos.registrador'])->findOrFail($id);
+        return view('carteraClientes.show', compact('cartera_cliente'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        $cartera_cliente = CarteraCliente::create($request->all());
-        return redirect()->route('carteraClientes.index')->with('siccessMag','El registro se guardo exitosamente');
+    public function registrarAbono(Request $request, string $id) {
+        $request->validate([
+            'monto'       => 'required|numeric|min:0.01',
+            'metodo_pago' => 'required|in:efectivo,transferencia,cheque,tarjeta',
+            'observacion' => 'nullable|string|max:500',
+        ]);
+
+        $cartera = CarteraCliente::with('factura')->findOrFail($id);
+
+        if ($request->monto > $cartera->saldo_pendiente) {
+            return back()->withErrors(['monto' => 'El monto no puede ser mayor al saldo pendiente ($' . number_format($cartera->saldo_pendiente, 2) . ')']);
+        }
+
+        Abono::create([
+            'carterable_type' => CarteraCliente::class,
+            'carterable_id'   => $cartera->id,
+            'monto'           => $request->monto,
+            'metodo_pago'     => $request->metodo_pago,
+            'observacion'     => $request->observacion,
+            'registrado_por'  => Auth::id(),
+        ]);
+
+        $cartera->saldo_pendiente -= $request->monto;
+
+        if ($cartera->saldo_pendiente <= 0) {
+            $cartera->saldo_pendiente = 0;
+            $cartera->estado = false;
+
+            // ✅ Factura pasa a Pagado
+            if ($cartera->factura) {
+                $cartera->factura->estado = 1;
+                $cartera->factura->save();
+            }
+        }
+
+        $cartera->save();
+
+        $mensaje = $cartera->saldo_pendiente <= 0
+            ? '✅ Abono registrado. ¡Factura #' . $cartera->factura_id . ' marcada como PAGADA!'
+            : 'Abono de $' . number_format($request->monto, 2) . ' registrado. Saldo restante: $' . number_format($cartera->saldo_pendiente, 2);
+
+        return redirect()->route('carteraClientes.show', $id)->with('successMsg', $mensaje);
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        // Buscar el registro por su id
-    $cartera_cliente = CarteraCliente::findOrFail($id);
-
-    // Retornar la vista con el registro
-    return view('carteraClientes.show', compact('cartera_cliente'));
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(CarteraCliente $carteraCliente)
-    {
+    public function destroy(CarteraCliente $carteraCliente) {
         try {
+            $carteraCliente->abonos()->delete();
             $carteraCliente->delete();
-            return redirect()->route('carteraClientes.index')->with('successMsg', 'El registro se eliminó exitosamente');
+            return redirect()->route('carteraClientes.index')->with('successMsg', 'Registro eliminado exitosamente.');
         } catch (QueryException $e) {
-            // Capturar y manejar violaciones de restricción de clave foránea
-            Log::error('Error al eliminar el país: ' . $e->getMessage());
-            return redirect()->route('carteraClientes.index')->withErrors('El registro que desea eliminar tiene información relacionada. Comuníquese con el Administrador');
-        } catch (Exception $e) {
-            // Capturar y manejar cualquier otra excepción
-            Log::error('Error inesperado al eliminar el país: ' . $e->getMessage());
-            return redirect()->route('carteraClientes.index')->withErrors('Ocurrió un error inesperado al eliminar el registro. Comuníquese con el Administrador');
+            Log::error('Error al eliminar cartera cliente: ' . $e->getMessage());
+            return redirect()->route('carteraClientes.index')->withErrors('Tiene información relacionada. Comuníquese con el Administrador.');
         }
     }
 
-    public function cambioestadocarteracliente(Request $request)
-	{
-		$cartera_cliente = CarteraCliente::find($request->id);
-		$cartera_cliente->estado=$request->estado;
-		$cartera_cliente->save();
-	}
+    public function cambioestadocarteracliente(Request $request) {
+        $cartera = CarteraCliente::find($request->id);
+        $cartera->estado = $request->estado;
+        $cartera->save();
+    }
 }

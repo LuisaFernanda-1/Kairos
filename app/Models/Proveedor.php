@@ -14,9 +14,13 @@ class Proveedor extends Model
 
     protected $fillable = [
         'nombre',
+        'tipo_persona',
+        'regimen_tributario',
+        'nit',
         'telefono',
         'correo_electronico',
         'direccion',
+        'municipio',
         'estado',
         'registrado_por',
     ];
@@ -30,6 +34,7 @@ class Proveedor extends Model
     {
         return $this->hasMany(Compra::class, 'proveedor_id');
     }
+
     public function registradoPor()
     {
         return $this->belongsTo(User::class, 'registrado_por');

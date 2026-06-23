@@ -1,38 +1,240 @@
 @extends('layouts.app')
 
+@section('title', 'Detalle de Cartera')
+
 @section('content')
 <div class="content-wrapper">
-    <section class="content-header text-center">
-        <div class="container-fluid">
-            <h1 class="text-dark font-weight-bold">Detalle Cartera Cliente #{{ $cartera_cliente->id }}</h1>
+<div style="padding: 1.5rem;">
+
+    {{-- Header --}}
+    <div class="page-header-card">
+        <div class="row align-items-center">
+            <div class="col-md-7">
+                <h1 class="page-title">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                    {{ $cartera_cliente->factura->cliente->nombre ?? 'Cliente' }}
+                </h1>
+                <p class="page-subtitle">Cartera · Factura #{{ $cartera_cliente->factura_id }}</p>
+            </div>
+            <div class="col-md-5 text-right">
+                <a href="{{ route('carteraClientes.index') }}" class="btn-back">
+                    <i class="fas fa-arrow-left"></i><span>Volver</span>
+                </a>
+            </div>
         </div>
-    </section>
+    </div>
 
-    <section class="content">
-        <div class="container-fluid">
+    @include('layouts.partial.msg')
 
-            <div class="row mb-3">
-                <div class="col-12 text-start">
-                    <a href="{{ route('carteraClientes.index') }}" class="btn btn-secondary" title="Volver">
-                        <i class="fas fa-arrow-left"></i> Volver a la lista
-                    </a>
+    <div class="row">
+
+        {{-- ── Columna izquierda: resumen ── --}}
+        <div class="col-lg-4 mb-4">
+
+            {{-- Resumen de deuda --}}
+            <div class="data-card mb-4">
+                <div class="data-card-header">
+                    <h4 class="data-card-title"><i class="fas fa-wallet"></i> Resumen de Deuda</h4>
+                </div>
+                <div style="padding:1.5rem;">
+
+                    <div class="cc-row">
+                        <span>Deuda original</span>
+                        <strong>${{ number_format($cartera_cliente->monto_total, 0, ',', '.') }}</strong>
+                    </div>
+                    <div class="cc-row cc-row-paid">
+                        <span>Total abonado</span>
+                        <strong>${{ number_format($cartera_cliente->totalAbonado(), 0, ',', '.') }}</strong>
+                    </div>
+                    <div class="cc-divider"></div>
+                    <div class="cc-row cc-row-balance">
+                        <span>Saldo pendiente</span>
+                        <strong>${{ number_format($cartera_cliente->saldo_pendiente, 0, ',', '.') }}</strong>
+                    </div>
+
+                    @if($cartera_cliente->fecha_vencimiento)
+                    <div class="cc-row {{ $cartera_cliente->estaVencido() ? 'cc-row-overdue' : '' }}">
+                        <span><i class="fas fa-calendar-alt mr-1" style="color:#cfa63b;"></i>Vencimiento</span>
+                        <strong>{{ $cartera_cliente->fecha_vencimiento->format('d/m/Y') }}</strong>
+                    </div>
+                    @endif
+
+                    {{-- Progreso --}}
+                    @php $p = $cartera_cliente->porcentajePagado(); @endphp
+                    <div class="mt-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <small style="font-size:.72rem;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.5px;">Progreso de pago</small>
+                            <span class="cc-pct">{{ $p }}%</span>
+                        </div>
+                        <div class="progress" style="height:10px;border-radius:20px;background:#f3f4f6;">
+                            <div class="progress-bar {{ $p >= 100 ? 'bg-success' : 'bg-danger' }}"
+                                 style="width:{{ $p }}%;border-radius:20px;transition:width 1.2s ease;
+                                 {{ ($p > 0 && $p < 100) ? 'background:linear-gradient(90deg,#cfa63b,#e0bf6b)!important;' : '' }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Estado --}}
+                    @php $est = $cartera_cliente->estadoTexto(); @endphp
+                    <div class="text-center mt-4">
+                        <span class="cc-estado-badge cc-estado-{{ strtolower($est) }}">
+                            @if($est === 'Pagado') <i class="fas fa-check-circle"></i>
+                            @elseif($est === 'Parcial') <i class="fas fa-adjust"></i>
+                            @else <i class="fas fa-clock"></i>
+                            @endif
+                            {{ $est }}
+                        </span>
+                    </div>
                 </div>
             </div>
 
-            <div class="card border-dark shadow-lg">
-                <div class="card-header bg-dark text-white text-center">
-                    Información Detallada
-                </div>
-                <div class="card-body">
-                    <p><strong>ID:</strong> {{ $cartera_cliente->id }}</p>
-                    <p><strong>ID Factura Venta:</strong> {{ $cartera_cliente->factura_id }}</p>
-                    <p><strong>Saldo Pendiente:</strong> ${{ number_format($cartera_cliente->saldo_pendiente, 2) }}</p>
-                    <p><strong>Estado:</strong> {{ $cartera_cliente->estado ? 'Activo' : 'Inactivo' }}</p>
-                    {{-- Agrega más campos si los tienes --}}
+            {{-- Deuda saldada --}}
+            @if($cartera_cliente->saldo_pendiente <= 0)
+            <div class="data-card">
+                <div style="padding:2rem;text-align:center;">
+                    <div class="cc-paid-icon">
+                        <i class="fas fa-check-double"></i>
+                    </div>
+                    <h5 style="color:#27ae60;font-weight:700;margin:.75rem 0 .3rem;">¡Deuda Saldada!</h5>
+                    <p class="text-muted" style="font-size:.88rem;margin:0;">Esta cartera está completamente pagada.</p>
                 </div>
             </div>
+            @endif
 
         </div>
-    </section>
+
+        {{-- ── Columna derecha: historial ── --}}
+        <div class="col-lg-8 mb-4">
+            <div class="data-card">
+                <div class="data-card-header">
+                    <h4 class="data-card-title"><i class="fas fa-history"></i> Historial de Abonos</h4>
+                    <span class="cc-count-badge">{{ $cartera_cliente->abonos->count() }} abono(s)</span>
+                </div>
+                <div class="data-card-body p-0">
+                    @if($cartera_cliente->abonos->count() > 0)
+                    <table class="table cc-table-abonos mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width:5%">#</th>
+                                <th style="width:17%">Fecha</th>
+                                <th style="width:17%">Monto</th>
+                                <th style="width:18%">Método</th>
+                                <th style="width:18%">Registrado por</th>
+                                <th>Observación</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($cartera_cliente->abonos as $i => $abono)
+                            <tr>
+                                <td><span class="cc-num">{{ $i + 1 }}</span></td>
+                                <td>
+                                    <span class="cc-fecha">
+                                        <i class="fas fa-calendar-alt"></i>
+                                        {{ $abono->created_at->format('d/m/Y') }}
+                                    </span>
+                                    <small class="d-block text-muted">{{ $abono->created_at->format('h:i A') }}</small>
+                                </td>
+                                <td>
+                                    <span class="cc-monto">${{ number_format($abono->monto, 0, ',', '.') }}</span>
+                                </td>
+                                <td>
+                                    @php $mp = $abono->metodo_pago; @endphp
+                                    <span class="cc-metodo cc-metodo-{{ $mp }}">
+                                        @switch($mp)
+                                            @case('efectivo')      <i class="fas fa-money-bill-alt"></i> Efectivo @break
+                                            @case('transferencia') <i class="fas fa-university"></i> Transferencia @break
+                                            @case('cheque')        <i class="fas fa-file-alt"></i> Cheque @break
+                                            @case('tarjeta')       <i class="fas fa-credit-card"></i> Tarjeta @break
+                                            @default {{ $mp }}
+                                        @endswitch
+                                    </span>
+                                </td>
+                                <td>
+                                    <span style="font-size:.83rem;font-weight:500;color:#374151;">
+                                        {{ $abono->registrador->name ?? '—' }}
+                                    </span>
+                                </td>
+                                <td><small class="text-muted">{{ $abono->observacion ?? '—' }}</small></td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            <tr style="background:#f8f9fa;">
+                                <td colspan="2" style="padding:.9rem 1rem;text-align:right;font-weight:700;color:#374151;font-size:.84rem;">
+                                    Total Abonado:
+                                </td>
+                                <td style="padding:.9rem 1rem;">
+                                    <span class="cc-monto">${{ number_format($cartera_cliente->totalAbonado(), 0, ',', '.') }}</span>
+                                </td>
+                                <td colspan="3"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                    @else
+                    <div class="empty-state" style="padding:3.5rem 1rem;">
+                        <i class="fas fa-inbox"></i>
+                        <p>Sin abonos registrados</p>
+                        <small>Los abonos aparecerán aquí una vez registrados</small>
+                    </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+    </div>
 </div>
+</div>
+
+<style>
+/* ── Summary rows ── */
+.cc-row { display:flex; justify-content:space-between; align-items:center; padding:.65rem 0; font-size:.88rem; color:#6b7280; border-bottom:1px solid #f3f4f6; }
+.cc-row:last-of-type { border-bottom:none; }
+.cc-row strong { color:#111827; font-weight:700; font-size:.92rem; }
+.cc-row-paid strong { color:#27ae60 !important; }
+.cc-divider { height:2px; background:linear-gradient(90deg,#cfa63b,#e0bf6b); border-radius:2px; margin:.4rem 0; }
+.cc-row-balance { }
+.cc-row-balance strong { color:#e74c3c !important; font-size:1.15rem !important; }
+.cc-row-overdue { color:#e74c3c !important; }
+.cc-row-overdue strong { color:#e74c3c !important; }
+.cc-pct { font-size:.78rem; font-weight:700; color:#b8942e; background:rgba(207,166,59,.1); border:1px solid rgba(207,166,59,.2); padding:.15rem .55rem; border-radius:20px; }
+
+/* ── Estado badge ── */
+.cc-estado-badge { display:inline-flex; align-items:center; gap:.4rem; padding:.5rem 1.35rem; border-radius:25px; font-size:.88rem; font-weight:700; }
+.cc-estado-pagado  { background:rgba(39,174,96,.08); color:#27ae60; border:1.5px solid rgba(39,174,96,.2); }
+.cc-estado-parcial { background:rgba(207,166,59,.08); color:#b8942e; border:1.5px solid rgba(207,166,59,.2); }
+.cc-estado-pendiente { background:rgba(231,76,60,.08); color:#e74c3c; border:1.5px solid rgba(231,76,60,.2); }
+
+/* ── Paid icon ── */
+.cc-paid-icon { width:68px; height:68px; border-radius:50%; background:rgba(39,174,96,.1); display:flex; align-items:center; justify-content:center; margin:0 auto; }
+.cc-paid-icon i { font-size:1.75rem; color:#27ae60; }
+
+/* ── Count badge ── */
+.cc-count-badge { background:rgba(207,166,59,.1); color:#b8942e; border:1px solid rgba(207,166,59,.25); font-size:.72rem; font-weight:700; padding:.2rem .65rem; border-radius:20px; }
+
+/* ── Abonos table ── */
+.cc-table-abonos { width:100%; border-collapse:collapse; }
+.cc-table-abonos thead { background:#f8f9fa; }
+.cc-table-abonos thead th { padding:.75rem 1rem; font-size:.72rem; font-weight:700; color:#6b7280; text-transform:uppercase; letter-spacing:.5px; border-bottom:2px solid #e9ecef; white-space:nowrap; }
+.cc-table-abonos tbody td { padding:.85rem 1rem; vertical-align:middle; border-bottom:1px solid #f3f4f6; }
+.cc-table-abonos tbody tr:hover { background:#fafafa; }
+
+.cc-num  { background:#f3f4f6; color:#6b7280; padding:.2rem .5rem; border-radius:6px; font-weight:700; font-size:.72rem; }
+.cc-fecha { color:#1a1d23; font-weight:600; font-size:.82rem; }
+.cc-fecha i { color:#cfa63b; margin-right:.3rem; }
+.cc-monto { background:linear-gradient(135deg,#27ae60,#229954); color:white; padding:.28rem .7rem; border-radius:15px; font-weight:700; font-size:.82rem; display:inline-block; white-space:nowrap; }
+
+/* ── Método pills ── */
+.cc-metodo { display:inline-flex; align-items:center; gap:.3rem; padding:.25rem .65rem; border-radius:6px; font-size:.75rem; font-weight:600; white-space:nowrap; }
+.cc-metodo-efectivo      { background:rgba(39,174,96,.1); color:#27ae60; }
+.cc-metodo-transferencia { background:rgba(99,102,241,.1); color:#6366f1; }
+.cc-metodo-cheque        { background:rgba(245,158,11,.1); color:#d97706; }
+.cc-metodo-tarjeta       { background:rgba(236,72,153,.1); color:#ec4899; }
+
+/* ── Animations ── */
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:none;} }
+.data-card { animation:fadeUp .4s ease backwards; }
+.col-lg-4 .data-card:first-child { animation-delay:.05s; }
+.col-lg-4 .data-card:last-child  { animation-delay:.1s; }
+.col-lg-8 .data-card             { animation-delay:.12s; }
+</style>
 @endsection

@@ -1,49 +1,67 @@
-@extends('layouts.app')
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Confirmar contraseña — {{ config('app.name', 'Kairos') }}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ asset('css/auth.css') }}">
+</head>
+<body>
+    <div class="auth-container">
 
-@section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">{{ __('Confirm Password') }}</div>
+        <div class="auth-logo">
+            <img src="{{ asset('img/kairosimg.jpeg') }}" alt="Logo Kairos">
+        </div>
 
-                <div class="card-body">
-                    {{ __('Please confirm your password before continuing.') }}
+        <div class="auth-card">
 
-                    <form method="POST" action="{{ route('password.confirm') }}">
-                        @csrf
-
-                        <div class="row mb-3">
-                            <label for="password" class="col-md-4 col-form-label text-md-end">{{ __('Password') }}</label>
-
-                            <div class="col-md-6">
-                                <input id="password" type="password" class="form-control @error('password') is-invalid @enderror" name="password" required autocomplete="current-password">
-
-                                @error('password')
-                                    <span class="invalid-feedback" role="alert">
-                                        <strong>{{ $message }}</strong>
-                                    </span>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="row mb-0">
-                            <div class="col-md-8 offset-md-4">
-                                <button type="submit" class="btn btn-primary">
-                                    {{ __('Confirm Password') }}
-                                </button>
-
-                                @if (Route::has('password.request'))
-                                    <a class="btn btn-link" href="{{ route('password.request') }}">
-                                        {{ __('Forgot Your Password?') }}
-                                    </a>
-                                @endif
-                            </div>
-                        </div>
-                    </form>
-                </div>
+            <div class="auth-icon-hero">
+                <i class="fas fa-user-shield"></i>
             </div>
+
+            <p class="auth-card-title">Confirma tu identidad</p>
+            <p class="auth-card-subtitle">
+                Por seguridad, ingresa tu contraseña actual para continuar.
+            </p>
+
+            <form method="POST" action="{{ route('password.confirm') }}">
+                @csrf
+
+                <div class="auth-field">
+                    <label for="password">Contraseña actual</label>
+                    <div class="auth-input-wrap">
+                        <i class="fas fa-lock"></i>
+                        <input id="password" type="password" name="password"
+                            placeholder="Tu contraseña"
+                            class="{{ $errors->has('password') ? 'is-invalid' : '' }}"
+                            required autocomplete="current-password">
+                    </div>
+                    @error('password')
+                        <p class="auth-error">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <button type="submit" class="auth-btn">
+                    <i class="fas fa-unlock-alt"></i>
+                    <span>Confirmar contraseña</span>
+                </button>
+            </form>
+
+            <hr class="auth-divider">
+
+            <div class="auth-footer">
+                @if (Route::has('password.request'))
+                    <a href="{{ route('password.request') }}">¿Olvidaste tu contraseña?</a>
+                @endif
+                <a href="{{ route('login') }}">
+                    <i class="fas fa-arrow-left" style="font-size:0.75rem;"></i>
+                    Volver a iniciar sesión
+                </a>
+            </div>
+
         </div>
     </div>
-</div>
-@endsection
+</body>
+</html>

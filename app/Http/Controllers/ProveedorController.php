@@ -7,64 +7,63 @@ use Illuminate\Http\Request;
 use Illuminate\Database\QueryException;
 use Exception;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Foundation\Validation\ValidatesRequests;
+use Illuminate\Support\Facades\Auth;
 
 class ProveedorController extends Controller
 {
-    use ValidatesRequests;
-
-    // Mostrar la lista de proveedores
     public function index()
     {
-        $proveedores = Proveedor::all();  
+        $proveedores = Proveedor::all();
         return view('proveedores.index', compact('proveedores'));
     }
 
-    // Mostrar un proveedor específico
     public function show(Proveedor $proveedor)
     {
-      return view('proveedores.show', compact('proveedor'));
+        return view('proveedores.show', compact('proveedor'));
     }
 
-    // Mostrar formulario para crear
     public function create()
     {
         return view('proveedores.create');
     }
 
-    // Guardar nuevo proveedor
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'nombre' => 'required|string|max:255',
-            'telefono' => 'nullable|string|max:15',
+            'nombre'             => 'required|string|max:255',
+            'tipo_persona'       => 'required|in:Natural,Jurídica',
+            'regimen_tributario' => 'required|string|max:100',
+            'nit'                => 'nullable|string|max:20|unique:proveedores,nit',
+            'telefono'           => 'nullable|string|max:15',
             'correo_electronico' => 'nullable|email',
-            'direccion' => 'nullable|string|max:255',
-            'estado' => 'required|string',
-            'registrado_por' => 'required|string',
+            'direccion'          => 'nullable|string|max:255',
+            'municipio'          => 'nullable|string|max:100',
+            'estado'             => 'required|boolean',
         ]);
 
+        $validated['registrado_por'] = Auth::id();
         Proveedor::create($validated);
 
         return redirect()->route('proveedores.index')->with('success', 'Proveedor registrado correctamente.');
     }
 
-    // Mostrar formulario para editar
     public function edit(Proveedor $proveedor)
     {
         return view('proveedores.edit', compact('proveedor'));
     }
 
-    // Actualizar proveedor
     public function update(Request $request, Proveedor $proveedor)
     {
         $validated = $request->validate([
-            'nombre' => 'required|string|max:255',
-            'telefono' => 'nullable|string|max:15',
+            'nombre'             => 'required|string|max:255',
+            'tipo_persona'       => 'required|in:Natural,Jurídica',
+            'regimen_tributario' => 'required|string|max:100',
+            'nit'                => 'nullable|string|max:20|unique:proveedores,nit,' . $proveedor->id,
+            'telefono'           => 'nullable|string|max:15',
             'correo_electronico' => 'nullable|email',
-            'direccion' => 'nullable|string|max:255',
-            'estado' => 'required|string',
-            'registrado_por' => 'required|string',
+            'direccion'          => 'nullable|string|max:255',
+            'municipio'          => 'nullable|string|max:100',
+            'estado'             => 'required|boolean',
         ]);
 
         $proveedor->update($validated);
@@ -72,22 +71,20 @@ class ProveedorController extends Controller
         return redirect()->route('proveedores.index')->with('success', 'Proveedor actualizado correctamente.');
     }
 
-    // Eliminar proveedor
     public function destroy(Proveedor $proveedor)
     {
         try {
             $proveedor->delete();
-            return redirect()->route('proveedores.index')->with('successMsg', 'El registro se eliminó exitosamente');
+            return redirect()->route('proveedores.index')->with('success', 'Proveedor eliminado exitosamente.');
         } catch (QueryException $e) {
-            Log::error('Error al eliminar el proveedor: ' . $e->getMessage());
-            return redirect()->route('proveedores.index')->withErrors('El registro que desea eliminar tiene información relacionada. Comuníquese con el Administrador');
+            Log::error('Error al eliminar proveedor: ' . $e->getMessage());
+            return redirect()->route('proveedores.index')->with('error', 'El proveedor tiene información relacionada y no puede ser eliminado.');
         } catch (Exception $e) {
-            Log::error('Error inesperado al eliminar el proveedor: ' . $e->getMessage());
-            return redirect()->route('proveedores.index')->withErrors('Ocurrió un error inesperado al eliminar el registro. Comuníquese con el Administrador');
+            Log::error('Error inesperado al eliminar proveedor: ' . $e->getMessage());
+            return redirect()->route('proveedores.index')->with('error', 'Error inesperado al eliminar el proveedor.');
         }
     }
 
-    // Cambiar estado 
     public function cambioestadoproveedor(Request $request)
     {
         $proveedor = Proveedor::find($request->id);

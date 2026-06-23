@@ -1,6 +1,11 @@
 document.addEventListener('DOMContentLoaded', function () {
     // Inicializar Select2
-    $('.select2').select2();
+    $('.select2').select2({
+        language: {
+            noResults: function() { return 'Sin resultados'; },
+            searching: function() { return 'Buscando...'; }
+        }
+    });
 
     // Variables globales
     let detalles = [];
@@ -16,10 +21,86 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnAgregar = document.getElementById('btn-agregar-detalle');
     const formCompra = document.getElementById('form-compra');
 
+    // Habilitar/deshabilitar botón nuevo producto según proveedor
+    $(selectProveedor).on('change', function () {
+        const proveedorId = $(this).val();
+        const btnNuevo = document.getElementById('btn-nuevo-producto');
+        if (btnNuevo) btnNuevo.disabled = !proveedorId;
+    });
+
+    // Modal nuevo producto
+    const btnNuevoProducto = document.getElementById('btn-nuevo-producto');
+    const btnGuardarNP    = document.getElementById('np-btn-guardar');
+
+    if (btnNuevoProducto) {
+        btnNuevoProducto.addEventListener('click', function () {
+            document.getElementById('np-nombre').value     = '';
+            document.getElementById('np-pv1').value        = '';
+            document.getElementById('np-pv2').value        = '';
+            document.getElementById('np-pv3').value        = '';
+            document.getElementById('np-stock-min').value  = '0';
+            document.getElementById('np-error').style.display = 'none';
+            $('#modalNuevoProducto').modal('show');
+        });
+    }
+
+    if (btnGuardarNP) {
+        btnGuardarNP.addEventListener('click', function () {
+            const nombre    = document.getElementById('np-nombre').value.trim();
+            const pv1       = document.getElementById('np-pv1').value;
+            const pv2       = document.getElementById('np-pv2').value;
+            const pv3       = document.getElementById('np-pv3').value;
+            const stockMin  = document.getElementById('np-stock-min').value;
+            const errorBox  = document.getElementById('np-error');
+            const proveedorId = $(selectProveedor).val();
+
+            if (!nombre || !pv1) {
+                errorBox.textContent = 'El nombre y el precio de venta 1 son obligatorios.';
+                errorBox.style.display = 'block';
+                return;
+            }
+
+            btnGuardarNP.disabled = true;
+            btnGuardarNP.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+
+            $.ajax({
+                url: '/productos/quick-store',
+                method: 'POST',
+                data: {
+                    _token: document.querySelector('meta[name="csrf-token"]').content,
+                    nombre:        nombre,
+                    precio_venta1: pv1,
+                    precio_venta2: pv2 || null,
+                    precio_venta3: pv3 || null,
+                    stockMinimo:   stockMin,
+                    proveedor_id:  proveedorId,
+                },
+                success: function (producto) {
+                    // Agregar al select y seleccionarlo
+                    const option = new Option(producto.nombre, producto.id, true, true);
+                    $(option).attr('data-precio', 0);
+                    $(selectProducto).append(option).trigger('change');
+                    inputPrecio.value = '';
+                    calcularSubtotal();
+                    $('#modalNuevoProducto').modal('hide');
+                },
+                error: function (xhr) {
+                    const msg = xhr.responseJSON?.message || 'Error al crear el producto.';
+                    errorBox.textContent = msg;
+                    errorBox.style.display = 'block';
+                },
+                complete: function () {
+                    btnGuardarNP.disabled = false;
+                    btnGuardarNP.innerHTML = '<i class="fas fa-save"></i> Guardar producto';
+                }
+            });
+        });
+    }
+
     // Cargar productos cuando se selecciona un proveedor
     $(selectProveedor).on('change', function () {
         const proveedorId = $(this).val();
-        
+
         if (!proveedorId) {
             $(selectProducto).empty().append('<option value="">Seleccione proveedor primero</option>');
             $(selectProducto).prop('disabled', true).trigger('change');
@@ -32,13 +113,13 @@ document.addEventListener('DOMContentLoaded', function () {
             method: 'GET',
             success: function(response) {
                 $(selectProducto).empty().append('<option value="">Seleccione producto</option>');
-                
+
                 response.forEach(function(producto) {
                     $(selectProducto).append(
                         `<option value="${producto.id}" data-precio="${producto.precio_compra}">${producto.nombre}</option>`
                     );
                 });
-                
+
                 $(selectProducto).prop('disabled', false).trigger('change');
             },
             error: function(xhr) {

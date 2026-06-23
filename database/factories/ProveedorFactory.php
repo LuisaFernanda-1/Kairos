@@ -10,6 +10,7 @@ class ProveedorFactory extends Factory
     {
         return [
             'nombre' => $this->faker->company,
+            'nit' => $this->faker->numerify('###.###.###-#'),
             'telefono' => $this->faker->phoneNumber,
             'correo_electronico' => $this->faker->unique()->companyEmail,
             'direccion' => $this->faker->address,

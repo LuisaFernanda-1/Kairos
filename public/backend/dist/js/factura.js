@@ -1,5 +1,10 @@
 document.addEventListener('DOMContentLoaded', function () {
-    $('.select2').select2();
+    $('.select2').select2({
+        language: {
+            noResults: function() { return 'Sin resultados'; },
+            searching: function() { return 'Buscando...'; }
+        }
+    });
 
     let detalles = [];
     const detallesBody = document.getElementById('detalles-body');
@@ -102,7 +107,14 @@ document.addEventListener('DOMContentLoaded', function () {
             totalGeneral += detalle.subtotal;
         });
 
-        totalGeneralElement.textContent = formatearPesos(totalGeneral);
+        const iva = totalGeneral * 0.19;
+        const totalConIva = totalGeneral + iva;
+
+        const subtotalEl = document.getElementById('subtotal-general');
+        const ivaEl = document.getElementById('iva-general');
+        if (subtotalEl) subtotalEl.textContent = formatearPesos(totalGeneral);
+        if (ivaEl) ivaEl.textContent = formatearPesos(iva);
+        totalGeneralElement.textContent = formatearPesos(totalConIva);
 
         document.querySelectorAll('.btn-eliminar-detalle').forEach(btn => {
             btn.addEventListener('click', function () {
