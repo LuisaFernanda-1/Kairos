@@ -7,6 +7,7 @@ use App\Models\CarteraProveedor;
 use App\Models\Compra;
 use App\Models\MovimientoStock;
 use App\Models\Producto;
+use App\Models\Proveedor;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -16,9 +17,6 @@ use Illuminate\Support\Facades\DB;
  */
 class CompraService
 {
-    /** Días de crédito de las compras a proveedores. */
-    public const PLAZO_CREDITO_DIAS = 30;
-
     /**
      * @param  array{proveedor_id: int, fecha_compra: string, contado: bool, detalles: array,
      *     descuento_general_tipo: ?string, descuento_general_valor: ?float}  $datos
@@ -96,14 +94,16 @@ class CompraService
                 ]);
             }
 
-            // A crédito queda pendiente (saldo = total); de contado, saldo 0 sin registrar pago.
+            // A crédito queda pendiente (saldo = total) y vence según el plazo del proveedor;
+            // de contado, saldo 0 sin registrar pago.
             $fecha = Carbon::parse($datos['fecha_compra']);
+            $plazo = Proveedor::whereKey($datos['proveedor_id'])->value('plazo_credito_dias') ?? Proveedor::PLAZO_CREDITO_DEFECTO;
             $cartera = CarteraProveedor::create([
                 'compra_id' => $compra->id,
                 'monto_total' => $total,
                 'saldo_pendiente' => $contado ? 0 : $total,
                 'estado' => ! $contado,
-                'fecha_vencimiento' => $contado ? $fecha : $fecha->copy()->addDays(self::PLAZO_CREDITO_DIAS),
+                'fecha_vencimiento' => $contado ? $fecha : $fecha->copy()->addDays((int) $plazo),
             ]);
 
             $cartera->recalcular();

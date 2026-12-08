@@ -199,6 +199,26 @@
                                         </div>
                                     </div>
 
+                                    <!-- Plazo de crédito -->
+                                    <div class="col-md-4 mb-3">
+                                        <div class="form-group-modern">
+                                            <label class="form-label-modern">
+                                                <i class="fas fa-calendar-check text-warning"></i>
+                                                Plazo de crédito (días)
+                                                <span class="required-star">*</span>
+                                            </label>
+                                            <input type="number"
+                                                   name="plazo_credito_dias"
+                                                   min="0" max="365" step="1" required
+                                                   class="form-control form-control-modern @error('plazo_credito_dias') is-invalid @enderror"
+                                                   value="{{ old('plazo_credito_dias', \App\Models\Proveedor::PLAZO_CREDITO_DEFECTO) }}">
+                                            <small class="text-muted">Las compras a crédito vencen a los días indicados.</small>
+                                            @error('plazo_credito_dias')
+                                                <span class="error-text">{{ $message }}</span>
+                                            @enderror
+                                        </div>
+                                    </div>
+
                                     <input type="hidden" name="estado" value="1">
 
                                 </div>

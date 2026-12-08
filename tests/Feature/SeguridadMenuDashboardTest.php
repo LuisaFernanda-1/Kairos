@@ -126,3 +126,11 @@ it('proveedores y vendedores se pueden guardar sin teléfono ni correo', functio
     expect(Proveedor::create(['nombre' => 'P', 'nit' => '2', 'registrado_por' => $u->id])->exists)->toBeTrue()
         ->and(Vendedor::create(['nombre' => 'V', 'estado' => 1, 'fecha_registro' => now(), 'registrado_por' => $u->id])->exists)->toBeTrue();
 });
+
+// ---------- Exportación de la base limpia ----------
+
+it('kairos:exportar-sql-limpio exige MySQL y no toca la base actual', function () {
+    $this->artisan('kairos:exportar-sql-limpio')
+        ->expectsOutputToContain('necesita una conexión MySQL/MariaDB')
+        ->assertFailed();
+});

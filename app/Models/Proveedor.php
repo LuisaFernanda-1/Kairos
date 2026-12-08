@@ -14,6 +14,9 @@ class Proveedor extends Model
 
     protected $primaryKey = 'id';
 
+    /** Plazo de crédito que se usa si el proveedor no tiene uno propio. */
+    public const PLAZO_CREDITO_DEFECTO = 30;
+
     protected $fillable = [
         'nombre',
         'tipo_persona',
@@ -23,8 +26,13 @@ class Proveedor extends Model
         'correo_electronico',
         'direccion',
         'municipio',
+        'plazo_credito_dias',
         'estado',
         'registrado_por',
+    ];
+
+    protected $casts = [
+        'plazo_credito_dias' => 'integer',
     ];
 
     public function productos()

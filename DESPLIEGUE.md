@@ -9,8 +9,23 @@ La contraseña inicial **no se publica en este documento**:
   en la pantalla. Cópiala en ese momento.
 - Si importas `kairos_limpia.sql`, pide la contraseña inicial a quien preparó el archivo.
 
-En el primer ingreso Kairos **obliga a cambiarla** y no deja usar el sistema hasta hacerlo.
-Lo mismo pasa con cada usuario nuevo que cree un administrador.
+**El administrador inicial debe cambiar la contraseña en el primer ingreso:** Kairos lo obliga
+y no deja usar el sistema hasta hacerlo. Lo mismo pasa con cada usuario nuevo que cree un
+administrador y con quien reciba una contraseña asignada por un administrador.
+
+### Regenerar `kairos_limpia.sql`
+
+Cada vez que se agreguen migraciones, el archivo debe regenerarse (si no, quien instale sin
+consola tendrá una base desactualizada). En el computador de desarrollo, con MySQL encendido:
+
+```bash
+php artisan kairos:exportar-sql-limpio
+```
+
+El comando crea una base temporal, corre todas las migraciones y el seeder, la exporta con
+`mysqldump` y la borra; no toca la base del `.env`. Muestra **una sola vez** la contraseña temporal
+del administrador: guárdala para entregarla a quien instale. Si `mysqldump` no está en el PATH ni en
+`C:/xampp/mysql/bin`, indica la ruta con `--mysqldump=...` o `KAIROS_MYSQLDUMP` en el `.env`.
 
 ## 1. Requisitos del hosting
 

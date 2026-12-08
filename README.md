@@ -63,6 +63,7 @@ motores va en `App\Support\Sql`.
 php artisan cartera:verificar        # lista inconsistencias de cartera sin modificar nada
 php artisan usuarios:rol {email} {rol}
 php artisan auditoria:depurar        # borra auditoría más antigua que KAIROS_AUDITORIA_RETENCION_DIAS
+php artisan kairos:exportar-sql-limpio  # regenera kairos_limpia.sql (necesita MySQL)
 ```
 
 ## Despliegue

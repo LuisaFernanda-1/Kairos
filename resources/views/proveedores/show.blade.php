@@ -136,6 +136,17 @@
                                         </span>
                                     </div>
                                 </div>
+
+                                <!-- Plazo de crédito -->
+                                <div class="info-item">
+                                    <div class="info-icon address-icon">
+                                        <i class="fas fa-calendar-check"></i>
+                                    </div>
+                                    <div class="info-content">
+                                        <span class="info-label">Plazo de crédito</span>
+                                        <span class="info-value">{{ $proveedor->plazo_credito_dias }} días</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>

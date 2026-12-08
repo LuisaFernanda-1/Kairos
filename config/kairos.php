@@ -15,6 +15,9 @@ return [
     // Número de resolución de facturación. Vacío = no configurada: el PDF no imprime esa línea.
     'resolucion_dian' => env('KAIROS_RESOLUCION_DIAN'),
 
+    // Ruta de mysqldump para kairos:exportar-sql-limpio. Vacío = la del PATH o la de XAMPP.
+    'mysqldump' => env('KAIROS_MYSQLDUMP'),
+
     // Días que se conservan los registros de auditoría (comando auditoria:depurar).
     'auditoria_retencion_dias' => (int) env('KAIROS_AUDITORIA_RETENCION_DIAS', 730),
 ];

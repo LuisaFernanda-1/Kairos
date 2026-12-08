@@ -37,7 +37,7 @@ function fsCompra(Proveedor $p, array $lineas, string $modalidad = 'credito'): a
     return ['proveedor_id' => $p->id, 'fecha_compra' => now()->toDateString(), 'modalidad_pago' => $modalidad, 'detalles' => $lineas];
 }
 
-it('registra una compra a crédito: stock, kardex, último precio y cartera a 30 días', function () {
+it('registra una compra a crédito: stock, kardex, último precio y cartera con el plazo por defecto (30 días)', function () {
     $u = User::factory()->create();
     ['proveedor' => $p, 'producto' => $prod] = fsBase($u);
 
@@ -159,4 +159,37 @@ it('el plazo de crédito del cliente es obligatorio, entre 0 y 365 días, y se g
     $this->flushSession();
     $this->put(route('clientes.update', $cliente), $base + ['plazo_credito_dias' => 60])->assertSessionHasNoErrors();
     expect($cliente->fresh()->plazo_credito_dias)->toBe(60);
+});
+
+it('la compra a crédito vence según el plazo del proveedor', function () {
+    $u = User::factory()->create();
+    ['proveedor' => $p, 'producto' => $prod] = fsBase($u);
+    $p->update(['plazo_credito_dias' => 60]);
+
+    $this->actingAs($u)->post(route('compras.store'), fsCompra($p, [['producto_id' => $prod->id, 'cantidad' => 1, 'precio_unitario' => 8000]]))
+        ->assertSessionHasNoErrors();
+    $this->post(route('compras.store'), fsCompra($p, [['producto_id' => $prod->id, 'cantidad' => 1, 'precio_unitario' => 8000]], 'contado'))
+        ->assertSessionHasNoErrors();
+
+    [$credito, $contado] = CarteraProveedor::orderBy('id')->get();
+    expect($credito->fecha_vencimiento->toDateString())->toBe(now()->addDays(60)->toDateString())
+        ->and($contado->fecha_vencimiento->toDateString())->toBe(now()->toDateString());
+});
+
+it('el plazo de crédito del proveedor es obligatorio, entre 0 y 365 días, y se guarda', function () {
+    $u = User::factory()->admin()->create();
+    $base = ['nombre' => 'Distribuidora', 'tipo_persona' => 'Jurídica', 'regimen_tributario' => 'Responsable de IVA', 'nit' => '900123', 'estado' => 1];
+
+    $this->actingAs($u)->post(route('proveedores.store'), $base + ['plazo_credito_dias' => -1])->assertSessionHasErrors('plazo_credito_dias');
+    $this->flushSession();
+    $this->post(route('proveedores.store'), $base)->assertSessionHasErrors('plazo_credito_dias');
+    $this->flushSession();
+    $this->post(route('proveedores.store'), $base + ['plazo_credito_dias' => 0])->assertSessionHasNoErrors();
+
+    $proveedor = Proveedor::sole();
+    expect($proveedor->plazo_credito_dias)->toBe(0);
+
+    $this->put(route('proveedores.update', $proveedor), $base + ['plazo_credito_dias' => 45])->assertSessionHasNoErrors();
+    expect($proveedor->fresh()->plazo_credito_dias)->toBe(45);
+    $this->get(route('proveedores.show', $proveedor))->assertOk()->assertSee('45 días');
 });

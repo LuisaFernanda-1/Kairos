@@ -39,6 +39,7 @@ class ProveedorController extends Controller
             'correo_electronico' => 'nullable|email',
             'direccion' => 'nullable|string|max:255',
             'municipio' => 'nullable|string|max:100',
+            'plazo_credito_dias' => 'required|integer|min:0|max:365',
             'estado' => 'required|boolean',
         ]);
 
@@ -64,6 +65,7 @@ class ProveedorController extends Controller
             'correo_electronico' => 'nullable|email',
             'direccion' => 'nullable|string|max:255',
             'municipio' => 'nullable|string|max:100',
+            'plazo_credito_dias' => 'required|integer|min:0|max:365',
             'estado' => 'required|boolean',
         ]);
 
