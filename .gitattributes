@@ -9,3 +9,22 @@
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore
+
+# Scripts de Windows: conservan CRLF (si se agregan al repositorio).
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binarios: nunca se tocan sus bytes.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.xlsx binary
+*.zip binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
