@@ -9,6 +9,7 @@ use App\Http\Controllers\FacturaController;
 use App\Http\Controllers\FacturaExportacionController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MovimientoStockController;
+use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProveedorController;
 use App\Http\Controllers\UsuarioController;
@@ -23,6 +24,10 @@ Route::get('/', function () {
 Route::middleware(['auth'])->group(function () {
 
     Route::get('/home', [HomeController::class, 'index'])->name('home');
+
+    // Cambio de la propia contraseña (obligatorio en el primer ingreso: middleware CambioPasswordPendiente).
+    Route::get('perfil/password', [PerfilController::class, 'password'])->name('perfil.password');
+    Route::put('perfil/password', [PerfilController::class, 'actualizarPassword'])->name('perfil.password.actualizar');
 
     // Eliminar, anular y cambiar estados es solo para administradores (grupo 'admin' más abajo).
     Route::resource('productos', ProductoController::class)->except('destroy');
@@ -105,8 +110,6 @@ Route::middleware(['auth'])->group(function () {
     Route::post('carteraClientes/{id}/abono', [CarteraClientesController::class, 'registrarAbono'])->name('carteraClientes.abono');
     Route::post('carteraProveedores/{id}/abono', [CarteraProveedoresController::class, 'registrarAbono'])->name('carteraProveedores.abono');
 });
-
-Route::get('/dashboard', [HomeController::class, 'index'])->name('dashboard');
 
 // Registro público deshabilitado: las cuentas las crea un administrador en Usuarios.
 Auth::routes(['register' => false]);

@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\FiltroCarteraRequest;
 use App\Models\Abono;
 use App\Models\CarteraProveedor;
+use App\Support\ExportadorListado;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,11 +17,36 @@ use Throwable;
 
 class CarteraProveedoresController extends Controller
 {
-    public function index()
+    public function index(FiltroCarteraRequest $request)
     {
-        $cartera_proveedores = CarteraProveedor::with(['compra.proveedor', 'abonos'])->get();
+        $filtros = $request->filtros();
+        $consulta = CarteraProveedor::with(['compra.proveedor'])->filtrarListado($filtros);
 
-        return view('carteraProveedores.index', compact('cartera_proveedores'));
+        if ($formato = $request->exportar()) {
+            $carteras = $consulta->orderBy('compra_id')->get();
+
+            return ExportadorListado::responder($formato, 'Cartera de proveedores', [
+                ['titulo' => 'Compra', 'ancho' => 10], ['titulo' => 'Proveedor', 'ancho' => 34],
+                ['titulo' => 'Deuda total', 'tipo' => 'dinero', 'ancho' => 14], ['titulo' => 'Abonado', 'tipo' => 'dinero', 'ancho' => 14],
+                ['titulo' => 'Saldo', 'tipo' => 'dinero', 'ancho' => 14], ['titulo' => 'Estado', 'ancho' => 12],
+                ['titulo' => 'Vencimiento', 'tipo' => 'fecha', 'ancho' => 12],
+            ], $carteras->map(fn (CarteraProveedor $c) => [
+                $c->compra?->numero_formateado ?? '#'.$c->compra_id,
+                $c->compra->proveedor->nombre ?? '—',
+                (float) $c->monto_total,
+                (float) $c->totalAbonado(),
+                (float) $c->saldo_pendiente,
+                $c->estadoTexto(),
+                $c->fecha_vencimiento,
+                '_anulada' => (bool) $c->anulada,
+            ]), $request->resumen(), 'cartera_proveedores_'.now()->format('Y-m-d'));
+        }
+
+        return view('carteraProveedores.index', [
+            'cartera_proveedores' => $consulta->orderByDesc('compra_id')->paginate(self::POR_PAGINA)->withQueryString(),
+            'indicadores' => CarteraProveedor::indicadores(),
+            'filtros' => $filtros,
+        ]);
     }
 
     public function show(string $id)

@@ -34,7 +34,7 @@
             <div class="stat-card-mini stat-card-blue">
                 <div class="stat-mini-icon"><i class="fas fa-file-invoice"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $todas->count() }}</h3>
+                    <h3>{{ $indicadores['total'] }}</h3>
                     <p>Total Facturas</p>
                 </div>
             </div>
@@ -43,7 +43,7 @@
             <div class="stat-card-mini stat-card-green">
                 <div class="stat-mini-icon"><i class="fas fa-check-circle"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $todas->filter(fn($f) => ! $f->anulada && $f->carteraCliente && $f->carteraCliente->estadoTexto() === 'Pagado')->count() }}</h3>
+                    <h3>{{ $indicadores['pagadas'] }}</h3>
                     <p>Pagadas</p>
                 </div>
             </div>
@@ -52,7 +52,7 @@
             <div class="stat-card-mini stat-card-orange">
                 <div class="stat-mini-icon"><i class="fas fa-clock"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $todas->filter(fn($f) => ! $f->anulada && (! $f->carteraCliente || $f->carteraCliente->estadoTexto() !== 'Pagado'))->count() }}</h3>
+                    <h3>{{ $indicadores['pendientes'] }}</h3>
                     <p>Pendientes</p>
                 </div>
             </div>
@@ -61,7 +61,7 @@
             <div class="stat-card-mini stat-card-purple">
                 <div class="stat-mini-icon"><i class="fas fa-dollar-sign"></i></div>
                 <div class="stat-mini-content">
-                    <h3>${{ number_format($todas->where('anulada', false)->sum('total'), 0, ',', '.') }}</h3>
+                    <h3>${{ number_format($indicadores['monto'], 0, ',', '.') }}</h3>
                     <p>Total General</p>
                 </div>
             </div>
@@ -85,7 +85,7 @@
                 <a class="btn-export" id="btn-imprimir-facturas" target="_blank"
                    title="Un PDF con cada factura del filtro en su propia página (máximo {{ $limiteImpresion }})"
                    href="{{ route('facturas.imprimir', $filtros) }}"
-                   data-cantidad="{{ $facturas->count() }}" data-limite="{{ $limiteImpresion }}">
+                   data-cantidad="{{ $facturas->total() }}" data-limite="{{ $limiteImpresion }}">
                     <i class="fas fa-print"></i> Imprimir facturas
                 </a>
             </div>
@@ -256,12 +256,7 @@
             </div>
         </div>
 
-        <div class="card-footer">
-            <small class="text-muted">
-                <i class="fas fa-info-circle mr-1"></i>
-                Total: <strong>{{ $facturas->count() }}</strong> registro(s)@if($filtros) que cumplen el filtro, de {{ $todas->count() }}@endif
-            </small>
-        </div>
+        @include('partials.paginacion', ['paginador' => $facturas, 'sufijo' => $filtros ? ' que cumplen el filtro, de '.$indicadores['total'] : ''])
     </div>
 
 </div>
@@ -300,16 +295,15 @@ $(document).ready(function () {
         $('#example1').DataTable().destroy();
     }
 
-    // DataTables solo pagina y ordena: los filtros y la búsqueda los hace el servidor
-    // (formulario de arriba), con la misma consulta que las exportaciones.
+    // Paginación, filtros y búsqueda los hace el servidor (formulario de arriba), con la
+    // misma consulta que las exportaciones. DataTables solo da el estilo de la tabla.
     dtFacturas = $('#example1').DataTable({
         responsive: false,
-        lengthChange: true,
         autoWidth: false,
         searching: false,
-        pageLength: 25,
-        order: [[0, 'desc']],
-        columnDefs: [{ targets: 'col-acciones', orderable: false }],
+        paging: false,
+        info: false,
+        ordering: false,
         language: {
             sLengthMenu: "Mostrar _MENU_ registros",
             sZeroRecords: "No se encontraron resultados",

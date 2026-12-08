@@ -69,7 +69,8 @@ it('facturas: acciones alineadas, número #0000, columna saldo y sin anular si h
         ->toContain('>'.$sinAbonos->numero_formateado.'<')
         ->toContain('#000'.$sinAbonos->id)
         ->toContain('class="col-acciones" style="--acciones:4;"')
-        ->toContain("columnDefs: [{ targets: 'col-acciones', orderable: false }]")
+        // Paginación en el servidor: DataTables no pagina ni ordena.
+        ->toContain('paging: false')
         // Columna Saldo con color según el valor.
         ->toContain('saldo-cell saldo-positivo')
         ->toContain('saldo-cell saldo-cero')

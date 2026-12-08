@@ -173,6 +173,89 @@ class Compra extends Model
         return ! ($this->carteraProveedor && $this->carteraProveedor->tieneAbonosActivos());
     }
 
+    /** Estados del filtro del listado (valor del filtro => texto). Mismos que en facturas. */
+    public const ESTADOS_LISTADO = [
+        'pagada' => 'Pagado',
+        'parcial' => 'Parcial',
+        'pendiente' => 'Pendiente',
+        'anulada' => 'Anulada',
+    ];
+
+    /** Estado que muestra el listado. scopeFiltrarListado() aplica esta misma regla en SQL. */
+    public function estadoListado(): string
+    {
+        if ($this->anulada) {
+            return 'Anulada';
+        }
+
+        return $this->carteraProveedor ? $this->carteraProveedor->estadoTexto() : 'Pagado';
+    }
+
+    /**
+     * Filtros del listado de compras: desde, hasta (Y-m-d), estado (clave de ESTADOS_LISTADO)
+     * y q (proveedor, NIT o número). Los usan la pantalla y las exportaciones.
+     */
+    public function scopeFiltrarListado($query, array $filtros)
+    {
+        if (! empty($filtros['desde'])) {
+            $query->whereDate('fecha_compra', '>=', $filtros['desde']);
+        }
+
+        if (! empty($filtros['hasta'])) {
+            $query->whereDate('fecha_compra', '<=', $filtros['hasta']);
+        }
+
+        $noAnulada = function ($q) {
+            $q->where('anulada', false)
+                ->whereDoesntHave('carteraProveedor', fn ($c) => $c->where('anulada', true));
+        };
+
+        switch ($filtros['estado'] ?? null) {
+            case 'anulada':
+                $query->where(fn ($q) => $q->where('anulada', true)
+                    ->orWhereHas('carteraProveedor', fn ($c) => $c->where('anulada', true)));
+                break;
+            case 'pagada':
+                $query->where($noAnulada)->where(fn ($q) => $q->whereDoesntHave('carteraProveedor')
+                    ->orWhereHas('carteraProveedor', fn ($c) => $c->where('saldo_pendiente', '<=', 0)));
+                break;
+            case 'pendiente':
+                $query->where($noAnulada)->whereHas('carteraProveedor', fn ($c) => $c
+                    ->where('saldo_pendiente', '>', 0)->whereColumn('saldo_pendiente', '>=', 'monto_total'));
+                break;
+            case 'parcial':
+                $query->where($noAnulada)->whereHas('carteraProveedor', fn ($c) => $c
+                    ->where('saldo_pendiente', '>', 0)->whereColumn('saldo_pendiente', '<', 'monto_total'));
+                break;
+        }
+
+        $texto = trim((string) ($filtros['q'] ?? ''));
+        if ($texto !== '') {
+            $query->where(function ($q) use ($texto) {
+                $q->whereHas('proveedor', fn ($p) => $p->where('nombre', 'like', '%'.$texto.'%')
+                    ->orWhere('nit', 'like', '%'.$texto.'%'));
+
+                if (preg_match('/^#?\s*(\d+)$/', $texto, $m)) {
+                    $q->orWhere('id', (int) $m[1]);
+                }
+            });
+        }
+
+        return $query;
+    }
+
+    /** Indicadores del listado calculados en la base de datos (de todas las compras). */
+    public static function indicadores(): array
+    {
+        return [
+            'total' => static::count(),
+            'pagadas' => static::filtrarListado(['estado' => 'pagada'])->count(),
+            'pendientes' => static::filtrarListado(['estado' => 'pendiente'])->count()
+                + static::filtrarListado(['estado' => 'parcial'])->count(),
+            'monto' => (float) static::where('anulada', false)->sum('total_compra'),
+        ];
+    }
+
     // Relación con proveedor
     public function proveedor()
     {

@@ -27,6 +27,26 @@ class Producto extends Model
         'registrado_por',
     ];
 
+    /** Filtros del listado: q (nombre o proveedor), estado (activo|inactivo) y stock_bajo. */
+    public function scopeFiltrarListado($query, array $filtros)
+    {
+        if (isset($filtros['estado'])) {
+            $query->where('estado', $filtros['estado'] === 'activo' ? 1 : 0);
+        }
+
+        if (! empty($filtros['stock_bajo'])) {
+            $query->whereColumn('stockActual', '<=', 'stockMinimo');
+        }
+
+        $texto = trim((string) ($filtros['q'] ?? ''));
+        if ($texto !== '') {
+            $query->where(fn ($q) => $q->where('nombre', 'like', '%'.$texto.'%')
+                ->orWhereHas('proveedor', fn ($p) => $p->where('nombre', 'like', '%'.$texto.'%')));
+        }
+
+        return $query;
+    }
+
     public function proveedor()
     {
         return $this->belongsTo(Proveedor::class, 'proveedor_id');

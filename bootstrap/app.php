@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             \App\Http\Middleware\UsuarioActivo::class,
+            \App\Http\Middleware\CambioPasswordPendiente::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

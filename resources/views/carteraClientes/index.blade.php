@@ -31,7 +31,7 @@
             <div class="stat-card-mini stat-card-blue">
                 <div class="stat-mini-icon"><i class="fas fa-list"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $cartera_clientes->count() }}</h3>
+                    <h3>{{ $indicadores['total'] }}</h3>
                     <p>Total Registros</p>
                 </div>
             </div>
@@ -40,7 +40,7 @@
             <div class="stat-card-mini stat-card-orange">
                 <div class="stat-mini-icon"><i class="fas fa-clock"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $cartera_clientes->filter(fn($c) => $c->estadoTexto() === 'Pendiente')->count() }}</h3>
+                    <h3>{{ $indicadores['pendientes'] }}</h3>
                     <p>Pendientes</p>
                 </div>
             </div>
@@ -49,7 +49,7 @@
             <div class="stat-card-mini stat-card-purple">
                 <div class="stat-mini-icon"><i class="fas fa-adjust"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $cartera_clientes->filter(fn($c) => $c->estadoTexto() === 'Parcial')->count() }}</h3>
+                    <h3>{{ $indicadores['parciales'] }}</h3>
                     <p>Pago Parcial</p>
                 </div>
             </div>
@@ -58,7 +58,7 @@
             <div class="stat-card-mini stat-card-green">
                 <div class="stat-mini-icon"><i class="fas fa-dollar-sign"></i></div>
                 <div class="stat-mini-content">
-                    <h3>${{ number_format($cartera_clientes->sum('saldo_pendiente'), 0, ',', '.') }}</h3>
+                    <h3>${{ number_format($indicadores['saldo'], 0, ',', '.') }}</h3>
                     <p>Total por Cobrar</p>
                 </div>
             </div>
@@ -69,44 +69,45 @@
     <div class="data-card">
         <div class="data-card-header">
             <h4 class="data-card-title"><i class="fas fa-list"></i> Listado de Cartera</h4>
-            <div class="table-actions">
-                <button class="btn-export" onclick="exportarExcel()">
-                    <i class="fas fa-file-excel"></i> Excel
-                </button>
-                <button class="btn-export" onclick="exportarPDF()">
-                    <i class="fas fa-file-pdf"></i> PDF
-                </button>
-            </div>
+            @include('partials.botones-exportar')
         </div>
 
         {{-- Filtros --}}
-        <div class="filter-bar">
+        {{-- Filtros: se aplican en el servidor con la misma consulta que las exportaciones. --}}
+        <form class="filter-bar" id="form-filtros" method="GET" action="{{ route('carteraClientes.index') }}">
             <div class="filter-group">
-                <label><i class="fas fa-user"></i> Cliente</label>
-                <input type="text" id="cc_cliente" class="filter-input" placeholder="Buscar cliente...">
+                <label for="f_q"><i class="fas fa-search"></i> Buscar</label>
+                <input type="search" id="f_q" name="q" class="filter-input" maxlength="100"
+                       placeholder="Cliente, NIT o número de factura" value="{{ $filtros['q'] ?? '' }}">
             </div>
             <div class="filter-group">
-                <label><i class="fas fa-toggle-on"></i> Estado</label>
-                <select id="cc_estado" class="filter-input">
+                <label for="f_estado"><i class="fas fa-toggle-on"></i> Estado</label>
+                <select id="f_estado" name="estado" class="filter-input">
                     <option value="">Todos</option>
-                    <option value="pagado">Pagado</option>
-                    <option value="parcial">Parcial</option>
-                    <option value="pendiente">Pendiente</option>
-                    <option value="anulada">Anulada</option>
+                    <option value="pagado" @selected(($filtros['estado'] ?? '') === 'pagado')>Pagado</option>
+                    <option value="parcial" @selected(($filtros['estado'] ?? '') === 'parcial')>Parcial</option>
+                    <option value="pendiente" @selected(($filtros['estado'] ?? '') === 'pendiente')>Pendiente</option>
+                    <option value="vencida" @selected(($filtros['estado'] ?? '') === 'vencida')>Vencida</option>
+                    <option value="anulada" @selected(($filtros['estado'] ?? '') === 'anulada')>Anulada</option>
                 </select>
             </div>
             <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Vence Desde</label>
-                <input type="date" id="cc_vence_desde" class="filter-input">
+                <label for="f_vence_desde"><i class="fas fa-calendar-alt"></i> Vence desde</label>
+                <input type="date" id="f_vence_desde" name="vence_desde" class="filter-input" value="{{ $filtros['vence_desde'] ?? '' }}">
             </div>
             <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Vence Hasta</label>
-                <input type="date" id="cc_vence_hasta" class="filter-input">
+                <label for="f_vence_hasta"><i class="fas fa-calendar-alt"></i> Vence hasta</label>
+                <input type="date" id="f_vence_hasta" name="vence_hasta" class="filter-input" data-hasta="vence_desde" value="{{ $filtros['vence_hasta'] ?? '' }}">
             </div>
-            <button class="btn-filter-clear" id="cc_clear">
-                <i class="fas fa-times"></i> Limpiar
+            <button type="submit" class="btn-filter-apply">
+                <i class="fas fa-filter"></i> Filtrar
             </button>
-        </div>
+            @if($filtros)
+            <a href="{{ route('carteraClientes.index') }}" class="btn-filter-clear">
+                <i class="fas fa-times"></i> Limpiar
+            </a>
+            @endif
+        </form>
 
         <div class="data-card-body">
             <div class="table-responsive">
@@ -209,12 +210,7 @@
             </div>
         </div>
 
-        <div class="card-footer">
-            <small class="text-muted">
-                <i class="fas fa-info-circle mr-1"></i>
-                Total: <strong>{{ $cartera_clientes->count() }}</strong> registro(s)
-            </small>
-        </div>
+        @include('partials.paginacion', ['paginador' => $cartera_clientes, 'sufijo' => $filtros ? ' que cumplen el filtro' : ''])
     </div>
 
 </div>
@@ -236,33 +232,6 @@
 <script>
 var dtCarteraC;
 
-// En la exportación, la primera columna lleva solo el número del documento (sin el # de cartera).
-function exportarCelda(d, r, c, node) {
-    return c === 0 ? $(node).find('.id-badge').text().trim() : $('<div>').html(d).text().trim();
-}
-
-$.fn.dataTable.ext.search.push(function(settings, data) {
-    if (settings.nTable.id !== 'example1') return true;
-
-    var cliente = $('#cc_cliente').val().toLowerCase().trim();
-    var estado  = $('#cc_estado').val().toLowerCase();
-    var vDesde  = $('#cc_vence_desde').val();
-    var vHasta  = $('#cc_vence_hasta').val();
-
-    if (cliente && !data[1].toLowerCase().includes(cliente)) return false;
-    if (estado && !data[6].toLowerCase().includes(estado)) return false;
-
-    if (vDesde || vHasta) {
-        var rawV  = data[7].replace(/[^0-9\/]/g, '').trim();
-        var pV    = rawV.split('/');
-        var fechaV = pV.length === 3 ? new Date(pV[2], pV[1] - 1, pV[0]) : null;
-        if (vDesde && (!fechaV || fechaV < new Date(vDesde))) return false;
-        if (vHasta && (!fechaV || fechaV > new Date(vHasta + 'T23:59:59'))) return false;
-    }
-
-    return true;
-});
-
 $(document).ready(function () {
     $('[data-toggle="tooltip"]').tooltip();
 
@@ -270,110 +239,22 @@ $(document).ready(function () {
         $('#example1').DataTable().destroy();
     }
 
+    // Paginación, filtros y búsqueda los hace el servidor (formulario de arriba).
+    // DataTables solo da el estilo de la tabla.
     dtCarteraC = $('#example1').DataTable({
         responsive: false,
-        lengthChange: true,
         autoWidth: false,
-        pageLength: 25,
-        order: [[0, 'desc']],
-        columnDefs: [{ targets: 'col-acciones', orderable: false }],
+        searching: false,
+        paging: false,
+        info: false,
+        ordering: false,
         language: {
-            sLengthMenu: "Mostrar _MENU_ registros",
-            sSearch: "", sSearchPlaceholder: "Buscar...",
             sZeroRecords: "No se encontraron resultados",
-            sEmptyTable: $('#tabla-vacia').html(),
-            sInfo: "_START_ – _END_ de _TOTAL_ registros",
-            sInfoEmpty: "0 registros",
-            sInfoFiltered: "(filtrado de _MAX_)",
-            sLoadingRecords: "Cargando...",
-            oPaginate: {
-                sFirst: '<i class="fas fa-angle-double-left"></i>',
-                sPrevious: '<i class="fas fa-angle-left"></i>',
-                sNext: '<i class="fas fa-angle-right"></i>',
-                sLast: '<i class="fas fa-angle-double-right"></i>'
-            }
-        },
-        buttons: [
-            {
-                extend: 'excel',
-                text: 'Excel',
-                filename: 'CarteraClientes_Kairos',
-                exportOptions: { columns: [0, 1, 2, 3, 4, 6, 7], format: { body: exportarCelda } }
-            },
-            {
-                extend: 'pdf',
-                title: '', messageTop: '', messageBottom: '',
-                filename: 'CarteraClientes_Kairos',
-                orientation: 'landscape',
-                pageSize: 'A4',
-                exportOptions: { columns: [0, 1, 2, 3, 4, 6, 7], format: { body: exportarCelda } },
-                customize: function(doc) {
-                    doc.pageMargins = [30, 50, 30, 40];
-                    doc.content.unshift(
-                        {
-                            columns: [
-                                {
-                                    stack: [
-                                        kairosLogoBlock(),
-                                        { text: 'Sistema de Gestión Empresarial', fontSize: 7, color: '#9ca3af', margin: [0,3,0,0] }
-                                    ],
-                                    width: 90
-                                },
-                                {
-                                    stack: [
-                                        { text: 'KAIROS', fontSize: 18, bold: true, color: '#cfa63b', margin: [0,4,0,0] },
-                                        { text: 'Reporte de Cartera de Clientes', fontSize: 11, bold: true, color: '#1a1d23', margin: [0,2,0,0] },
-                                        { text: new Date().toLocaleDateString('es-CO', {year:'numeric',month:'long',day:'numeric'}), fontSize: 8, color: '#9ca3af', margin: [0,2,0,0] }
-                                    ]
-                                },
-                                { text: '', width: 90 }
-                            ],
-                            margin: [0, 0, 0, 6]
-                        },
-                        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 762, y2: 0, lineWidth: 2, lineColor: '#cfa63b' }], margin: [0, 0, 0, 10] }
-                    );
-                    var tbl = doc.content.find(function(c) { return c.table; });
-                    tbl.table.widths = [30, '*', 65, 65, 65, 55, 60];
-                    var body = tbl.table.body;
-                    body[0] = body[0].map(function(c) {
-                        return { text: typeof c === 'object' ? c.text : c, fillColor: '#1a1d23', color: '#e0bf6b', bold: true, fontSize: 8, alignment: 'center' };
-                    });
-                    for (var i = 1; i < body.length; i++) {
-                        var fill = i % 2 === 0 ? '#f3f4f6' : null;
-                        body[i] = body[i].map(function(c) {
-                            return { text: typeof c === 'object' ? c.text : c, fontSize: 8, color: '#374151', fillColor: fill };
-                        });
-                    }
-                    tbl.layout = {
-                        hLineWidth: function(i) { return i <= 1 ? 1.5 : 0.5; },
-                        vLineWidth: function() { return 0; },
-                        hLineColor: function(i) { return i <= 1 ? '#cfa63b' : '#e5e7eb'; },
-                        paddingLeft: function() { return 5; }, paddingRight: function() { return 5; },
-                        paddingTop: function() { return 4; }, paddingBottom: function() { return 4; }
-                    };
-                    doc.footer = function(page, pages) {
-                        return { columns: [
-                            { text: 'Kairos · República de Colombia · Valores en COP', fontSize: 7, color: '#9ca3af', margin: [30,8] },
-                            { text: 'Página ' + page + ' de ' + pages, fontSize: 7, color: '#9ca3af', alignment: 'right', margin: [0,8,30,0] }
-                        ]};
-                    };
-                }
-            }
-        ]
-    });
-
-    $('#cc_cliente').on('input', function() { dtCarteraC.draw(); });
-    $('#cc_estado, #cc_vence_desde, #cc_vence_hasta').on('change input', function() { dtCarteraC.draw(); });
-    $('#cc_clear').on('click', function() {
-        $('#cc_cliente').val('');
-        $('#cc_estado').val('');
-        $('#cc_vence_desde, #cc_vence_hasta').val('');
-        dtCarteraC.draw();
+            sEmptyTable: $('#tabla-vacia').html()
+        }
     });
 });
 
-function exportarExcel() { dtCarteraC.button(0).trigger(); }
-function exportarPDF()   { dtCarteraC.button(1).trigger(); }
-
 </script>
+@include('partials.filtros-script')
 @endpush

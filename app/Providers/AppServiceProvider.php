@@ -6,6 +6,7 @@ use App\Models\Auditoria;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // La interfaz es Bootstrap 4 (AdminLTE): los enlaces de página usan su marcado.
+        Paginator::useBootstrapFour();
+
         // Auditoría de sesiones.
         Event::listen(Login::class, fn (Login $e) => Auditoria::registrar('login', usuario: $e->user));
 

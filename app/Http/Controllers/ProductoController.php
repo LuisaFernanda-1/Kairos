@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\FiltroCatalogoRequest;
 use App\Models\MovimientoStock;
 use App\Models\Producto;
 use App\Models\Proveedor;
 use App\Support\Dinero;
+use App\Support\ExportadorListado;
 use Exception;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -23,11 +25,34 @@ class ProductoController extends Controller
         return view('productos.create', compact('productos', 'proveedores'));
     }
 
-    public function index()
+    public function index(FiltroCatalogoRequest $request)
     {
-        $productos = Producto::all();
+        $filtros = $request->filtros();
+        $consulta = Producto::with('proveedor:id,nombre')->filtrarListado($filtros);
 
-        return view('productos.index', compact('productos'));
+        if ($formato = $request->exportar()) {
+            return ExportadorListado::responder($formato, 'Reporte de productos', [
+                ['titulo' => 'ID', 'ancho' => 6], ['titulo' => 'Producto', 'ancho' => 34], ['titulo' => 'Proveedor', 'ancho' => 24],
+                ['titulo' => 'Precio compra', 'tipo' => 'dinero', 'ancho' => 14], ['titulo' => 'Precio 1', 'tipo' => 'dinero', 'ancho' => 14],
+                ['titulo' => 'Precio 2', 'tipo' => 'dinero', 'ancho' => 14], ['titulo' => 'Precio 3', 'tipo' => 'dinero', 'ancho' => 14],
+                ['titulo' => 'Stock', 'ancho' => 8], ['titulo' => 'Mínimo', 'ancho' => 8], ['titulo' => 'Estado', 'ancho' => 10],
+            ], $consulta->orderBy('nombre')->get()->map(fn (Producto $p) => [
+                $p->id, $p->nombre, $p->proveedor->nombre ?? '—', (float) $p->precio_compra, (float) $p->precio_venta1,
+                (float) $p->precio_venta2, (float) $p->precio_venta3, (string) $p->stockActual, (string) $p->stockMinimo,
+                $p->estado ? 'Activo' : 'Inactivo',
+            ]), $request->resumen(), 'productos_'.now()->format('Y-m-d'));
+        }
+
+        return view('productos.index', [
+            'productos' => $consulta->orderBy('nombre')->paginate(self::POR_PAGINA)->withQueryString(),
+            'indicadores' => [
+                'total' => Producto::count(),
+                'activos' => Producto::where('estado', 1)->count(),
+                'stockBajo' => Producto::whereColumn('stockActual', '<=', 'stockMinimo')->count(),
+                'inactivos' => Producto::where('estado', 0)->count(),
+            ],
+            'filtros' => $filtros,
+        ]);
     }
 
     public function store(Request $request)
@@ -229,12 +254,5 @@ class ProductoController extends Controller
             'precio_compra' => 0,
             'stockActual' => 0,
         ]);
-    }
-
-    public function getByProveedor($id)
-    {
-        $productos = Producto::where('proveedor_id', $id)->get(['id', 'nombre', 'precio_compra']);
-
-        return response()->json($productos);
     }
 }

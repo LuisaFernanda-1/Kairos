@@ -157,7 +157,7 @@
         </div>
         <div class="user-pill-info d-none d-lg-flex">
           <span class="user-pill-name">{{ Str::limit(Auth::user()->name, 14) }}</span>
-          <span class="user-pill-role">Administrador</span>
+          <span class="user-pill-role">{{ \App\Models\User::ROLES[Auth::user()->rol] ?? 'Usuario' }}</span>
         </div>
         <i class="fas fa-chevron-down user-pill-chevron d-none d-lg-inline-block"></i>
       </a>
@@ -170,7 +170,7 @@
           <div class="user-dd-info">
             <span class="user-dd-name">{{ Auth::user()->name }}</span>
             <span class="user-dd-email">{{ Auth::user()->email }}</span>
-            <span class="user-dd-badge">Administrador</span>
+            <span class="user-dd-badge">{{ \App\Models\User::ROLES[Auth::user()->rol] ?? 'Usuario' }}</span>
           </div>
         </div>
 
@@ -179,6 +179,12 @@
         <a href="#" class="dd-item" data-toggle="modal" data-target="#modalActividad">
           <i class="fas fa-history"></i>
           <span>Actividad reciente</span>
+          <i class="fas fa-chevron-right dd-item-arrow"></i>
+        </a>
+
+        <a href="{{ route('perfil.password') }}" class="dd-item">
+          <i class="fas fa-key"></i>
+          <span>Cambiar contraseña</span>
           <i class="fas fa-chevron-right dd-item-arrow"></i>
         </a>
 
@@ -313,7 +319,7 @@
           </div>
           <div class="cuenta-row">
             <span class="cuenta-label"><i class="fas fa-shield-alt"></i> Rol</span>
-            <span class="cuenta-value"><span class="rol-badge">Administrador</span></span>
+            <span class="cuenta-value"><span class="rol-badge">{{ \App\Models\User::ROLES[Auth::user()->rol] ?? 'Usuario' }}</span></span>
           </div>
           <div class="cuenta-row">
             <span class="cuenta-label"><i class="fas fa-circle" style="color:#27ae60; font-size:0.6rem;"></i> Estado</span>

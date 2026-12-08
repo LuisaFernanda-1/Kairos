@@ -3,12 +3,17 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\FiltraCartera;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class CarteraCliente extends Model
 {
-    use Auditable, HasFactory;
+    use Auditable, FiltraCartera, HasFactory;
+
+    public const RELACION_DOCUMENTO = 'factura';
+
+    public const RELACION_TERCERO = 'cliente';
 
     protected $table = 'cartera_clientes';
 

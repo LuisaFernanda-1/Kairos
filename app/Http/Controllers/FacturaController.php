@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ReglaNegocioException;
 use App\Http\Requests\FiltroFacturasRequest;
+use App\Http\Requests\StoreFacturaRequest;
 use App\Models\Abono;
 use App\Models\CarteraCliente;
 use App\Models\Cliente;
@@ -11,6 +12,7 @@ use App\Models\Factura;
 use App\Models\MovimientoStock;
 use App\Models\Producto;
 use App\Models\Vendedor;
+use App\Services\FacturaService;
 use App\Support\Iva;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
@@ -25,14 +27,15 @@ class FacturaController extends Controller
     {
         // Mismos filtros y misma consulta que las exportaciones (FacturaExportacionController).
         $filtros = $request->filtros();
-        $facturas = Factura::with(['cliente', 'vendedor', 'carteraCliente'])->filtrarListado($filtros)->get();
-
-        // Los indicadores de arriba son de todas las facturas, no del filtro.
-        $todas = $filtros ? Factura::with('carteraCliente')->get() : $facturas;
+        $facturas = Factura::with(['cliente', 'vendedor', 'carteraCliente'])
+            ->filtrarListado($filtros)
+            ->orderByRaw('COALESCE(numero, id) DESC')->orderByDesc('id')
+            ->paginate(self::POR_PAGINA)->withQueryString();
 
         return view('facturas.index', [
             'facturas' => $facturas,
-            'todas' => $todas,
+            // Los indicadores de arriba son de todas las facturas, no del filtro.
+            'indicadores' => Factura::indicadores(),
             'filtros' => $filtros,
             'limiteImpresion' => FacturaExportacionController::LIMITE_IMPRESION,
         ]);
@@ -50,214 +53,25 @@ class FacturaController extends Controller
         return view('facturas.create', compact('clientes', 'vendedores', 'productos'));
     }
 
-    public function store(Request $request)
+    public function store(StoreFacturaRequest $request, FacturaService $servicio)
     {
-        DB::beginTransaction();
-
         try {
-            $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
-                'cliente_id' => [
-                    'required',
-                    'exists:clientes,id',
-                    function ($attribute, $value, $fail) {
-                        $cliente = Cliente::find($value);
-                        if ($cliente && $cliente->estado == 0) {
-                            $fail('El cliente seleccionado está inactivo.');
-                        }
-                    },
-                ],
-                'vendedor_id' => [
-                    'nullable',
-                    'exists:vendedores,id',
-                    function ($attribute, $value, $fail) {
-                        if ($value) {
-                            $vendedor = Vendedor::find($value);
-                            if ($vendedor && $vendedor->estado == 0) {
-                                $fail('El vendedor seleccionado está inactivo.');
-                            }
-                        }
-                    },
-                ],
-                // Hasta el final de hoy: el campo trae hora y 'today' sería la medianoche.
-                'fecha' => ['required', 'date', 'before_or_equal:'.now()->endOfDay()->toDateTimeString()],
-                'observaciones' => 'nullable|string',
-                'detalles' => 'required|array|min:1',
-                'detalles.*.producto_id' => [
-                    'required',
-                    'exists:productos,id',
-                    function ($attribute, $value, $fail) {
-                        $producto = Producto::find($value);
-                        if ($producto && $producto->estado == 0) {
-                            $fail('Uno de los productos seleccionados está inactivo.');
-                        }
-                    },
-                ],
-                'detalles.*.cantidad' => 'required|integer|min:1', // las columnas de cantidad y stock son enteras
-                'detalles.*.precio_unitario' => 'required|numeric|min:0',
-                'detalles.*.descuento_tipo' => 'nullable|in:porcentaje,fijo',
-                'detalles.*.descuento_valor' => 'nullable|numeric|min:0',
-                'descuento_general_tipo' => 'nullable|in:porcentaje,fijo',
-                'descuento_general_valor' => 'nullable|numeric|min:0',
-            ], [
-                'detalles.*.descuento_tipo.in' => 'El tipo de descuento por línea debe ser porcentaje o fijo.',
-                'detalles.*.descuento_valor.min' => 'El descuento por línea no puede ser negativo.',
-                'descuento_general_tipo.in' => 'El tipo de descuento general debe ser porcentaje o fijo.',
-                'descuento_general_valor.min' => 'El descuento general no puede ser negativo.',
-            ]);
-
-            $validator->after(function ($v) use ($request) {
-                foreach ($request->input('detalles', []) as $i => $detalle) {
-                    $tipo = $detalle['descuento_tipo'] ?? null;
-                    $valor = isset($detalle['descuento_valor']) ? (float) $detalle['descuento_valor'] : 0;
-                    if ($tipo === 'porcentaje' && $valor > 100) {
-                        $v->errors()->add("detalles.$i.descuento_valor", 'El descuento porcentual por línea no puede ser mayor a 100%.');
-                    }
-                    if ($tipo === 'fijo' && $valor > ((float) $detalle['precio_unitario'] * (float) $detalle['cantidad'])) {
-                        $v->errors()->add("detalles.$i.descuento_valor", 'El descuento fijo no puede superar el subtotal de la línea.');
-                    }
-
-                    // El precio debe ser uno de los precios de lista del producto (Precio 1, 2 o 3):
-                    // el formulario no permite digitarlo, así que otro valor es una petición alterada.
-                    $producto = Producto::find($detalle['producto_id'] ?? null);
-                    if ($producto && isset($detalle['precio_unitario']) && is_numeric($detalle['precio_unitario'])) {
-                        $precios = array_filter(
-                            [$producto->precio_venta1, $producto->precio_venta2, $producto->precio_venta3],
-                            fn ($p) => $p !== null
-                        );
-                        $coincide = collect($precios)->contains(fn ($p) => abs((float) $p - (float) $detalle['precio_unitario']) < 0.005);
-                        if (! $coincide) {
-                            $v->errors()->add("detalles.$i.precio_unitario", "El precio de {$producto->nombre} no corresponde a ninguno de sus precios de venta.");
-                        }
-                    }
-                }
-
-                $genTipo = $request->input('descuento_general_tipo');
-                $genValor = $request->filled('descuento_general_valor') ? (float) $request->input('descuento_general_valor') : 0;
-                if ($genTipo === 'porcentaje' && $genValor > 100) {
-                    $v->errors()->add('descuento_general_valor', 'El descuento porcentual general no puede ser mayor a 100%.');
-                }
-            });
-
-            $validated = $validator->validate();
-            $validated['detalles'] = $request->input('detalles', $validated['detalles'] ?? []);
-
-            // Calcular total, base gravable e IVA (incluido) server-side.
-            // El precio de venta ya incluye el IVA (tarifa de config kairos.iva_tarifa). Los
-            // descuentos (por línea y general) se aplican sobre el total con IVA ANTES de desglosar;
-            // por línea iva = base × tarifa y la diferencia de centavos va a "redondeo" (App\Support\Iva).
-            $genTipo = $request->input('descuento_general_tipo');
-            $genValor = $request->filled('descuento_general_valor') ? (float) $request->input('descuento_general_valor') : null;
-            $desglose = Factura::desglosarFactura($validated['detalles'], $genTipo, $genValor);
-            $subtotal = $desglose['base'];
-            $iva = $desglose['iva'];
-            $total = $desglose['total'];
-
-            $modalidad = is_array($request->input('modalidad_pago'))
-                ? $request->input('modalidad_pago')[0]
-                : $request->input('modalidad_pago');
-            $esContado = $modalidad === 'contado';
-
-            $factura = Factura::create([
-                // Consecutivo propio dentro de esta transacción: si algo falla, el número no se pierde.
-                'numero' => Factura::siguienteNumero(),
-                'cliente_id' => $request->cliente_id,
-                'vendedor_id' => $request->vendedor_id,
-                'fecha' => $request->fecha,
-                'subtotal' => $subtotal,
-                'iva' => $iva,
-                'iva_tarifa' => $desglose['tarifa'],
-                'redondeo' => $desglose['redondeo'],
-                'total' => $total,
-                'descuento_general_tipo' => $genTipo,
-                'descuento_general_valor' => $genValor,
-                'estado' => $esContado ? 1 : 0,
-                'registrado_por' => auth()->id(),
-                'observaciones' => $request->observaciones,
-            ]);
-
-            // Bloquea los productos (en orden de id) hasta el commit: dos ventas simultáneas
-            // no pueden leer el mismo stock y dejarlo negativo. Si un producto se repite en
-            // varias líneas se usa la misma instancia, así cada línea ve el stock ya descontado.
-            $productos = Producto::whereIn('id', collect($validated['detalles'])->pluck('producto_id'))
-                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-
-            foreach ($validated['detalles'] as $i => $detalle) {
-                $producto = $productos->get($detalle['producto_id']);
-
-                if ($producto->estado == 0) {
-                    throw new ReglaNegocioException("El producto: {$producto->nombre} está inactivo.");
-                }
-
-                if ($producto->stockActual < $detalle['cantidad']) {
-                    throw new ReglaNegocioException("No hay suficiente stock para: {$producto->nombre}");
-                }
-
-                $lineaDesglose = $desglose['lineas'][$i];
-
-                $factura->detallesFactura()->create([
-                    'producto_id' => $detalle['producto_id'],
-                    'cantidad_producto' => $detalle['cantidad'],
-                    'precio_unitario' => $detalle['precio_unitario'],
-                    // Total de la línea = base + IVA; el ajuste al peso queda en la cabecera.
-                    'subtotal' => $lineaDesglose['total_linea'],
-                    'descuento_tipo' => $detalle['descuento_tipo'] ?? null,
-                    'descuento_valor' => $detalle['descuento_valor'] ?? null,
-                    'base_gravable' => $lineaDesglose['base'],
-                    'iva_linea' => $lineaDesglose['iva'],
-                ]);
-
-                $stockAntes = $producto->stockActual;
-                $producto->stockActual -= $detalle['cantidad'];
-                $producto->save();
-
-                MovimientoStock::create([
-                    'producto_id' => $producto->id,
-                    'tipo' => 'salida',
-                    'cantidad' => $detalle['cantidad'],
-                    'stock_antes' => $stockAntes,
-                    'stock_despues' => $producto->stockActual,
-                    'referencia_tipo' => 'factura',
-                    'referencia_id' => $factura->id,
-                    'registrado_por' => auth()->id(),
-                ]);
-            }
-
-            $cartera = CarteraCliente::create([
-                'factura_id' => $factura->id,
-                'monto_total' => $total,
-                'saldo_pendiente' => $esContado ? 0 : $total,
-                'estado' => $esContado ? false : true,
-                'fecha_vencimiento' => $esContado
-                    ? \Carbon\Carbon::parse($request->fecha)
-                    : \Carbon\Carbon::parse($request->fecha)->addDays(30),
-            ]);
-
-            // Mantiene estado y saldo sincronizados desde el primer momento.
-            $cartera->recalcular();
-
-            DB::commit();
-
-            return redirect()->route('facturas.index')
-                ->with('success', 'Factura '.$factura->numero_formateado.' creada. Total (IVA incluido): $'.number_format($total, 0, ',', '.').' | Base gravable: $'.number_format($subtotal, 0, ',', '.').' + IVA ('.Iva::etiqueta($desglose['tarifa']).'): $'.number_format($iva, 0, ',', '.'));
-
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            DB::rollBack();
-
-            return redirect()->back()->withErrors($e->validator)->withInput();
-
+            $factura = $servicio->crear($request->datos(), auth()->id());
         } catch (ReglaNegocioException $e) {
-            DB::rollBack();
-
             return redirect()->back()->with('error', $e->getMessage())->withInput();
-
         } catch (Exception $e) {
-            DB::rollBack();
             Log::error('Error al crear factura', ['exception' => $e]);
 
             return redirect()->back()
                 ->with('error', 'No se pudo crear la factura. Intente de nuevo o contacte al administrador.')
                 ->withInput();
         }
+
+        $cop = fn ($v) => '$'.number_format((float) $v, 0, ',', '.');
+
+        return redirect()->route('facturas.index')
+            ->with('success', 'Factura '.$factura->numero_formateado.' creada. Total (IVA incluido): '.$cop($factura->total)
+                .' | Base gravable: '.$cop($factura->subtotal).' + IVA ('.Iva::etiqueta((float) $factura->iva_tarifa).'): '.$cop($factura->iva));
     }
 
     /**

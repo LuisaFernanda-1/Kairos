@@ -282,6 +282,10 @@
         .filter-input { height: 34px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 0 .75rem; font-size: .82rem; color: #374151; background: white; transition: border-color .2s; outline: none; min-width: 130px; }
         .filter-input:focus { border-color: #cfa63b; }
         .btn-filter-clear { height: 34px; padding: 0 .9rem; background: white; border: 1.5px solid #e5e7eb; border-radius: 8px; font-size: .78rem; font-weight: 600; color: #6b7280; cursor: pointer; transition: all .2s; display: flex; align-items: center; gap: .3rem; }
+        .btn-filter-apply { height: 34px; padding: 0 .9rem; background: linear-gradient(135deg,#cfa63b,#e0bf6b); border: none; border-radius: 8px; font-size: .78rem; font-weight: 700; color: #1a1d23; cursor: pointer; display: flex; align-items: center; gap: .3rem; }
+        .btn-filter-apply:hover { box-shadow: 0 3px 10px rgba(207,166,59,.4); }
+        a.btn-filter-clear, a.btn-export { text-decoration: none; }
+        .filter-check { display: flex; align-items: center; gap: .35rem; height: 34px; font-size: .8rem; font-weight: 600; color: #374151; }
         .btn-filter-clear:hover { background: #f43f5e; color: white; border-color: #f43f5e; }
         .date-badge { display: inline-flex; align-items: center; gap: .3rem; background: #e3f2fd; color: #1976d2; padding: .3rem .6rem; border-radius: 5px; font-weight: 600; font-size: .75rem; white-space: nowrap; }
         .date-badge i { font-size: .7rem; }

@@ -25,12 +25,13 @@ class User extends Authenticatable
     protected $attributes = [
         'rol' => self::ROL_USUARIO,
         'activo' => true,
+        'debe_cambiar_password' => false,
     ];
 
     /**
      * The attributes that are mass assignable.
      *
-     * `rol` y `activo` se excluyen a propósito: solo los asigna explícitamente
+     * `rol`, `activo` y `debe_cambiar_password` se excluyen a propósito: solo los asigna explícitamente
      * un administrador (pantalla de Usuarios o comando usuarios:rol).
      *
      * @var list<string>
@@ -62,6 +63,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'activo' => 'boolean',
+            'debe_cambiar_password' => 'boolean',
         ];
     }
 

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\FiltroCatalogoRequest;
 use App\Models\Cliente;
+use App\Support\ExportadorListado;
 use Exception;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -11,11 +13,31 @@ use Illuminate\Support\Facades\Log;
 
 class ClienteController extends Controller
 {
-    public function index()
+    public function index(FiltroCatalogoRequest $request)
     {
-        $clientes = Cliente::all();
+        $filtros = $request->filtros();
+        $consulta = Cliente::filtrarListado($filtros);
 
-        return view('clientes.index', compact('clientes'));
+        if ($formato = $request->exportar()) {
+            return ExportadorListado::responder($formato, 'Reporte de clientes', [
+                ['titulo' => 'ID', 'ancho' => 6], ['titulo' => 'Nombre', 'ancho' => 30], ['titulo' => 'Tienda', 'ancho' => 24],
+                ['titulo' => 'NIT / Doc', 'ancho' => 14], ['titulo' => 'Teléfono', 'ancho' => 14], ['titulo' => 'Dirección', 'ancho' => 30],
+                ['titulo' => 'Correo', 'ancho' => 26], ['titulo' => 'Plazo crédito', 'ancho' => 10], ['titulo' => 'Estado', 'ancho' => 10],
+            ], $consulta->orderBy('nombre')->get()->map(fn (Cliente $c) => [
+                $c->id, $c->nombre, $c->nombre_tienda, $c->nit, $c->telefono, $c->direccion, $c->correo_electronico,
+                $c->plazo_credito_dias.' días', $c->estado ? 'Activo' : 'Inactivo',
+            ]), $request->resumen(), 'clientes_'.now()->format('Y-m-d'));
+        }
+
+        return view('clientes.index', [
+            'clientes' => $consulta->orderBy('nombre')->paginate(self::POR_PAGINA)->withQueryString(),
+            'indicadores' => [
+                'total' => Cliente::count(),
+                'activos' => Cliente::where('estado', 1)->count(),
+                'inactivos' => Cliente::where('estado', 0)->count(),
+            ],
+            'filtros' => $filtros,
+        ]);
     }
 
     public function create()
@@ -35,6 +57,7 @@ class ClienteController extends Controller
             'correo_electronico' => 'nullable|email|max:255',
             'direccion' => 'nullable|string|max:255',
             'municipio' => 'nullable|string|max:100',
+            'plazo_credito_dias' => 'required|integer|min:0|max:365',
             'estado' => 'required|boolean',
         ]);
 
@@ -49,6 +72,7 @@ class ClienteController extends Controller
                 'correo_electronico' => $request->correo_electronico,
                 'direccion' => $request->direccion,
                 'municipio' => $request->municipio,
+                'plazo_credito_dias' => $request->plazo_credito_dias,
                 'estado' => $request->estado,
                 'registrado_por' => Auth::id(),
             ]);
@@ -87,6 +111,7 @@ class ClienteController extends Controller
             'correo_electronico' => 'nullable|email|max:255',
             'direccion' => 'nullable|string|max:255',
             'municipio' => 'nullable|string|max:100',
+            'plazo_credito_dias' => 'required|integer|min:0|max:365',
             'estado' => 'required|in:0,1',
         ]);
 
@@ -102,6 +127,7 @@ class ClienteController extends Controller
                 'correo_electronico' => $request->correo_electronico,
                 'direccion' => $request->direccion,
                 'municipio' => $request->municipio,
+                'plazo_credito_dias' => $request->plazo_credito_dias,
                 'estado' => $request->estado,
             ]);
 

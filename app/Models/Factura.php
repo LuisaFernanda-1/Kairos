@@ -321,6 +321,21 @@ class Factura extends Model
         return $query;
     }
 
+    /**
+     * Indicadores del listado calculados en la base de datos (de todas las facturas, no
+     * del filtro). Pagadas y pendientes usan la misma regla que el filtro de estado.
+     */
+    public static function indicadores(): array
+    {
+        return [
+            'total' => static::count(),
+            'pagadas' => static::filtrarListado(['estado' => 'pagada'])->count(),
+            'pendientes' => static::filtrarListado(['estado' => 'pendiente'])->count()
+                + static::filtrarListado(['estado' => 'parcial'])->count(),
+            'monto' => (float) static::where('anulada', false)->sum('total'),
+        ];
+    }
+
     public function anuladaPor()
     {
         return $this->belongsTo(User::class, 'anulada_por');

@@ -40,6 +40,8 @@ class UsuarioController extends Controller
             'password' => $validated['password'],
         ]);
         $usuario->rol = $validated['rol'];
+        // La contraseña la eligió el administrador: el usuario debe cambiarla al entrar.
+        $usuario->debe_cambiar_password = true;
         $usuario->save();
 
         return redirect()->route('usuarios.index')
@@ -74,6 +76,8 @@ class UsuarioController extends Controller
 
         if (! empty($validated['password'])) {
             $usuario->password = $validated['password'];
+            // Si el administrador le asigna una contraseña a otra persona, esa persona la cambia al entrar.
+            $usuario->debe_cambiar_password = ! $usuario->is($request->user());
         }
 
         $usuario->save();

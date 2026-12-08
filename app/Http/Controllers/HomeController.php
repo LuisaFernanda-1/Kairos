@@ -5,16 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\DetalleFactura;
 use App\Models\Factura;
 use App\Models\Producto;
+use App\Support\Sql;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class HomeController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('auth');
-    }
-
     public function index()
     {
         // Contadores en una sola query
@@ -39,7 +35,7 @@ class HomeController extends Controller
 
         // Ventas por mes (últimos 6 meses)
         $ventasPorMes = Factura::select(
-            DB::raw("DATE_FORMAT(fecha, '%Y-%m') as mes"),
+            DB::raw(Sql::anioMes('fecha').' as mes'),
             DB::raw('SUM(total) as total')
         )
             ->where('fecha', '>=', Carbon::now()->subMonths(5)->startOfMonth())

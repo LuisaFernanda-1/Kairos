@@ -1,13 +1,16 @@
 # Despliegue de Kairos en un hosting
 
 La base de datos sale limpia: sin productos, clientes, facturas, compras ni auditoría.
-Solo trae el usuario administrador.
+Solo trae el usuario administrador **admin@kairos.com**.
 
-| Usuario | Contraseña inicial |
-|---|---|
-| admin@kairos.com | (se entrega aparte) |
+La contraseña inicial **no se publica en este documento**:
 
-**Cámbiala en el primer ingreso** (menú Usuarios → editar).
+- Si instalas con consola (`php artisan db:seed`), la contraseña temporal aparece una sola vez
+  en la pantalla. Cópiala en ese momento.
+- Si importas `kairos_limpia.sql`, pide la contraseña inicial a quien preparó el archivo.
+
+En el primer ingreso Kairos **obliga a cambiarla** y no deja usar el sistema hasta hacerlo.
+Lo mismo pasa con cada usuario nuevo que cree un administrador.
 
 ## 1. Requisitos del hosting
 
@@ -55,6 +58,8 @@ DB_PASSWORD=...
 
 Revisa también los datos de la empresa (`KAIROS_*`), que se imprimen en facturas y reportes.
 Deja siempre `APP_ENV=production` y `APP_DEBUG=false`: con `true` los errores muestran datos internos.
+Con el sitio en https deja `SESSION_SECURE_COOKIE=true` (ya viene así): la sesión no viaja por http.
+Si todavía no tienes certificado SSL, ponlo en `false` mientras tanto o no podrás iniciar sesión.
 
 Genera la clave de la aplicación:
 
@@ -97,7 +102,7 @@ Si el hosting no permite cron, el sistema funciona igual; solo no se depura la a
 ## 8. Comprobar
 
 1. Abre `https://tu-dominio.com/login` y entra con el administrador.
-2. Cambia la contraseña.
+2. Kairos te pide cambiar la contraseña: hazlo antes de seguir.
 3. Crea un producto, un cliente y una factura de prueba real, y ábrela en PDF.
    La primera factura sale con el número **#0001**.
 4. Configura copias de seguridad automáticas de la base de datos en el panel del hosting.

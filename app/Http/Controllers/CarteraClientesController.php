@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\FiltroCarteraRequest;
 use App\Models\Abono;
 use App\Models\CarteraCliente;
+use App\Support\ExportadorListado;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,11 +17,36 @@ use Throwable;
 
 class CarteraClientesController extends Controller
 {
-    public function index()
+    public function index(FiltroCarteraRequest $request)
     {
-        $cartera_clientes = CarteraCliente::with(['factura.cliente', 'abonos'])->get();
+        $filtros = $request->filtros();
+        $consulta = CarteraCliente::with(['factura.cliente'])->filtrarListado($filtros);
 
-        return view('carteraClientes.index', compact('cartera_clientes'));
+        if ($formato = $request->exportar()) {
+            $carteras = $consulta->orderBy('factura_id')->get();
+
+            return ExportadorListado::responder($formato, 'Cartera de clientes', [
+                ['titulo' => 'Factura', 'ancho' => 10], ['titulo' => 'Cliente', 'ancho' => 34],
+                ['titulo' => 'Deuda total', 'tipo' => 'dinero', 'ancho' => 14], ['titulo' => 'Abonado', 'tipo' => 'dinero', 'ancho' => 14],
+                ['titulo' => 'Saldo', 'tipo' => 'dinero', 'ancho' => 14], ['titulo' => 'Estado', 'ancho' => 12],
+                ['titulo' => 'Vencimiento', 'tipo' => 'fecha', 'ancho' => 12],
+            ], $carteras->map(fn (CarteraCliente $c) => [
+                $c->factura?->numero_formateado ?? '#'.$c->factura_id,
+                $c->factura->cliente->nombre ?? '—',
+                (float) $c->monto_total,
+                (float) $c->totalAbonado(),
+                (float) $c->saldo_pendiente,
+                $c->estadoTexto(),
+                $c->fecha_vencimiento,
+                '_anulada' => (bool) $c->anulada,
+            ]), $request->resumen(), 'cartera_clientes_'.now()->format('Y-m-d'));
+        }
+
+        return view('carteraClientes.index', [
+            'cartera_clientes' => $consulta->orderByDesc('factura_id')->paginate(self::POR_PAGINA)->withQueryString(),
+            'indicadores' => CarteraCliente::indicadores(),
+            'filtros' => $filtros,
+        ]);
     }
 
     public function show(string $id)

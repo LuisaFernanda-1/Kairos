@@ -34,7 +34,7 @@
             <div class="stat-card-mini stat-card-blue">
                 <div class="stat-mini-icon"><i class="fas fa-shopping-bag"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $compras->count() }}</h3>
+                    <h3>{{ $indicadores['total'] }}</h3>
                     <p>Total Compras</p>
                 </div>
             </div>
@@ -43,7 +43,7 @@
             <div class="stat-card-mini stat-card-green">
                 <div class="stat-mini-icon"><i class="fas fa-check-circle"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $compras->filter(fn($c) => ! $c->anulada && $c->carteraProveedor && $c->carteraProveedor->estadoTexto() === 'Pagado')->count() }}</h3>
+                    <h3>{{ $indicadores['pagadas'] }}</h3>
                     <p>Pagadas</p>
                 </div>
             </div>
@@ -52,7 +52,7 @@
             <div class="stat-card-mini stat-card-orange">
                 <div class="stat-mini-icon"><i class="fas fa-clock"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $compras->filter(fn($c) => ! $c->anulada && (! $c->carteraProveedor || $c->carteraProveedor->estadoTexto() !== 'Pagado'))->count() }}</h3>
+                    <h3>{{ $indicadores['pendientes'] }}</h3>
                     <p>Pendientes</p>
                 </div>
             </div>
@@ -61,7 +61,7 @@
             <div class="stat-card-mini stat-card-purple">
                 <div class="stat-mini-icon"><i class="fas fa-dollar-sign"></i></div>
                 <div class="stat-mini-content">
-                    <h3>${{ number_format($compras->where('anulada', false)->sum('total_compra'), 0, ',', '.') }}</h3>
+                    <h3>${{ number_format($indicadores['monto'], 0, ',', '.') }}</h3>
                     <p>Total General</p>
                 </div>
             </div>
@@ -72,44 +72,44 @@
     <div class="data-card">
         <div class="data-card-header">
             <h4 class="data-card-title"><i class="fas fa-list"></i> Listado de Compras</h4>
-            <div class="table-actions">
-                <button class="btn-export" onclick="exportarExcel()">
-                    <i class="fas fa-file-excel"></i> Excel
-                </button>
-                <button class="btn-export" onclick="exportarPDF()">
-                    <i class="fas fa-file-pdf"></i> PDF
-                </button>
-            </div>
+            @include('partials.botones-exportar')
         </div>
 
         {{-- Filtros --}}
-        <div class="filter-bar">
+        {{-- Filtros: se aplican en el servidor con la misma consulta que las exportaciones. --}}
+        <form class="filter-bar" id="form-filtros" method="GET" action="{{ route('compras.index') }}">
             <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Desde</label>
-                <input type="date" id="f_desde" class="filter-input">
+                <label for="f_desde"><i class="fas fa-calendar-alt"></i> Desde</label>
+                <input type="date" id="f_desde" name="desde" class="filter-input" value="{{ $filtros['desde'] ?? '' }}">
             </div>
             <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Hasta</label>
-                <input type="date" id="f_hasta" class="filter-input">
+                <label for="f_hasta"><i class="fas fa-calendar-alt"></i> Hasta</label>
+                <input type="date" id="f_hasta" name="hasta" class="filter-input" data-hasta="desde" value="{{ $filtros['hasta'] ?? '' }}">
             </div>
             <div class="filter-group">
-                <label><i class="fas fa-truck"></i> Proveedor</label>
-                <input type="text" id="f_proveedor" class="filter-input" placeholder="Buscar proveedor...">
-            </div>
-            <div class="filter-group">
-                <label><i class="fas fa-toggle-on"></i> Estado</label>
-                <select id="f_estado" class="filter-input">
+                <label for="f_estado"><i class="fas fa-toggle-on"></i> Estado</label>
+                <select id="f_estado" name="estado" class="filter-input">
                     <option value="">Todos</option>
-                    <option value="pagado">Pagadas</option>
-                    <option value="parcial">Parciales</option>
-                    <option value="pendiente">Pendientes</option>
-                    <option value="anulada">Anuladas</option>
+                    <option value="pagada" @selected(($filtros['estado'] ?? '') === 'pagada')>Pagadas</option>
+                    <option value="parcial" @selected(($filtros['estado'] ?? '') === 'parcial')>Parciales</option>
+                    <option value="pendiente" @selected(($filtros['estado'] ?? '') === 'pendiente')>Pendientes</option>
+                    <option value="anulada" @selected(($filtros['estado'] ?? '') === 'anulada')>Anuladas</option>
                 </select>
             </div>
-            <button class="btn-filter-clear" id="f_clear">
-                <i class="fas fa-times"></i> Limpiar
+            <div class="filter-group">
+                <label for="f_q"><i class="fas fa-search"></i> Buscar</label>
+                <input type="search" id="f_q" name="q" class="filter-input" maxlength="100"
+                       placeholder="Proveedor, NIT o número" value="{{ $filtros['q'] ?? '' }}">
+            </div>
+            <button type="submit" class="btn-filter-apply">
+                <i class="fas fa-filter"></i> Filtrar
             </button>
-        </div>
+            @if($filtros)
+            <a href="{{ route('compras.index') }}" class="btn-filter-clear">
+                <i class="fas fa-times"></i> Limpiar
+            </a>
+            @endif
+        </form>
 
         <div class="data-card-body">
             <div class="table-responsive">
@@ -258,12 +258,7 @@
             </div>
         </div>
 
-        <div class="card-footer">
-            <small class="text-muted">
-                <i class="fas fa-info-circle mr-1"></i>
-                Total: <strong>{{ $compras->count() }}</strong> registro(s)
-            </small>
-        </div>
+        @include('partials.paginacion', ['paginador' => $compras, 'sufijo' => $filtros ? ' que cumplen el filtro' : ''])
     </div>
 
 </div>
@@ -292,34 +287,6 @@
 <script>
 var dtCompras;
 
-$.fn.dataTable.ext.search.push(function(settings, data) {
-    if (settings.nTable.id !== 'example1') return true;
-
-    var desde     = $('#f_desde').val();
-    var hasta     = $('#f_hasta').val();
-    var proveedor = $('#f_proveedor').val().toLowerCase().trim();
-    var estado    = $('#f_estado').val().toLowerCase();
-
-    var rawFecha = data[2].replace(/[^0-9\/]/g, '').trim();
-    var partes   = rawFecha.split('/');
-    var fechaRow = partes.length === 3 ? new Date(partes[2], partes[1] - 1, partes[0]) : null;
-
-    if (desde && fechaRow && fechaRow < new Date(desde)) return false;
-    if (hasta && fechaRow && fechaRow > new Date(hasta + 'T23:59:59')) return false;
-
-    if (proveedor && !data[1].toLowerCase().includes(proveedor)) return false;
-
-    if (estado) {
-        var txtEstado = data[5].toLowerCase();
-        if (estado === 'pagado'    && !txtEstado.includes('pagado'))    return false;
-        if (estado === 'parcial'   && !txtEstado.includes('parcial'))   return false;
-        if (estado === 'pendiente' && !txtEstado.includes('pendiente')) return false;
-        if (estado === 'anulada'   && !txtEstado.includes('anulada'))   return false;
-    }
-
-    return true;
-});
-
 $(document).ready(function () {
     $('[data-toggle="tooltip"]').tooltip();
 
@@ -327,122 +294,21 @@ $(document).ready(function () {
         $('#example1').DataTable().destroy();
     }
 
+    // Paginación, filtros y búsqueda los hace el servidor (formulario de arriba).
+    // DataTables solo da el estilo de la tabla.
     dtCompras = $('#example1').DataTable({
         responsive: false,
-        lengthChange: true,
         autoWidth: false,
-        pageLength: 25,
-        order: [[0, 'desc']],
-        columnDefs: [{ targets: 'col-acciones', orderable: false }],
+        searching: false,
+        paging: false,
+        info: false,
+        ordering: false,
         language: {
-            sLengthMenu: "Mostrar _MENU_ registros",
-            sSearch: "", sSearchPlaceholder: "Buscar...",
             sZeroRecords: "No se encontraron resultados",
-            sEmptyTable: $('#tabla-vacia').html(),
-            sInfo: "_START_ – _END_ de _TOTAL_ registros",
-            sInfoEmpty: "0 registros",
-            sInfoFiltered: "(filtrado de _MAX_)",
-            sLoadingRecords: "Cargando...",
-            oPaginate: {
-                sFirst: '<i class="fas fa-angle-double-left"></i>',
-                sPrevious: '<i class="fas fa-angle-left"></i>',
-                sNext: '<i class="fas fa-angle-right"></i>',
-                sLast: '<i class="fas fa-angle-double-right"></i>'
-            }
-        },
-        buttons: [
-            {
-                extend: 'excel',
-                text: 'Excel',
-                filename: 'Compras_Kairos',
-                exportOptions: {
-                    columns: [0, 1, 2, 3, 4, 5],
-                    format: { body: function(d, r, c, node) {
-                        return $('<div>').html(d).text().trim();
-                    }}
-                }
-            },
-            {
-                extend: 'pdf',
-                title: '', messageTop: '', messageBottom: '',
-                filename: 'Compras_Kairos',
-                orientation: 'landscape',
-                pageSize: 'A4',
-                exportOptions: {
-                    columns: [0, 1, 2, 3, 4, 5],
-                    format: { body: function(d, r, c, node) {
-                        return $('<div>').html(d).text().trim();
-                    }}
-                },
-                customize: function(doc) {
-                    doc.pageMargins = [30, 50, 30, 40];
-                    doc.content.unshift(
-                        {
-                            columns: [
-                                {
-                                    stack: [
-                                        kairosLogoBlock(),
-                                        { text: 'Sistema de Gestión Empresarial', fontSize: 7, color: '#9ca3af', margin: [0,3,0,0] }
-                                    ],
-                                    width: 90
-                                },
-                                {
-                                    stack: [
-                                        { text: 'KAIROS', fontSize: 18, bold: true, color: '#cfa63b', margin: [0,4,0,0] },
-                                        { text: 'Reporte de Compras', fontSize: 11, bold: true, color: '#1a1d23', margin: [0,2,0,0] },
-                                        { text: new Date().toLocaleDateString('es-CO', {year:'numeric',month:'long',day:'numeric'}), fontSize: 8, color: '#9ca3af', margin: [0,2,0,0] }
-                                    ]
-                                },
-                                { text: '', width: 90 }
-                            ],
-                            margin: [0, 0, 0, 6]
-                        },
-                        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 762, y2: 0, lineWidth: 2, lineColor: '#cfa63b' }], margin: [0, 0, 0, 10] }
-                    );
-                    var tbl = doc.content.find(function(c) { return c.table; });
-                    tbl.table.widths = [40, '*', 65, 75, 75, 55];
-                    var body = tbl.table.body;
-                    body[0] = body[0].map(function(c) {
-                        return { text: typeof c === 'object' ? c.text : c, fillColor: '#1a1d23', color: '#e0bf6b', bold: true, fontSize: 8, alignment: 'center' };
-                    });
-                    for (var i = 1; i < body.length; i++) {
-                        var fill = i % 2 === 0 ? '#f3f4f6' : null;
-                        body[i] = body[i].map(function(c) {
-                            return { text: typeof c === 'object' ? c.text : c, fontSize: 8, color: '#374151', fillColor: fill };
-                        });
-                    }
-                    tbl.layout = {
-                        hLineWidth: function(i) { return i <= 1 ? 1.5 : 0.5; },
-                        vLineWidth: function() { return 0; },
-                        hLineColor: function(i) { return i <= 1 ? '#cfa63b' : '#e5e7eb'; },
-                        paddingLeft: function() { return 5; }, paddingRight: function() { return 5; },
-                        paddingTop: function() { return 4; }, paddingBottom: function() { return 4; }
-                    };
-                    doc.footer = function(page, pages) {
-                        return { columns: [
-                            { text: 'Kairos · República de Colombia · Valores en COP', fontSize: 7, color: '#9ca3af', margin: [30,8] },
-                            { text: 'Página ' + page + ' de ' + pages, fontSize: 7, color: '#9ca3af', alignment: 'right', margin: [0,8,30,0] }
-                        ]};
-                    };
-                }
-            }
-        ],
-        drawCallback: function () {
-            return;
+            sEmptyTable: $('#tabla-vacia').html()
         }
     });
-
-    $('#f_desde, #f_hasta, #f_estado').on('change input', function() { dtCompras.draw(); });
-    $('#f_proveedor').on('input', function() { dtCompras.draw(); });
-    $('#f_clear').on('click', function() {
-        $('#f_desde, #f_hasta, #f_proveedor').val('');
-        $('#f_estado').val('');
-        dtCompras.draw();
-    });
 });
-
-function exportarExcel() { dtCompras.button(0).trigger(); }
-function exportarPDF()   { dtCompras.button(1).trigger(); }
 
 function confirmDelete(id) {
     Swal.fire({
@@ -489,4 +355,5 @@ function modalAnularCompraAbrir(id) {
 }
 
 </script>
+@include('partials.filtros-script')
 @endpush

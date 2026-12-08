@@ -34,7 +34,7 @@
             <div class="stat-card-mini stat-card-blue">
                 <div class="stat-mini-icon"><i class="fas fa-box"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $productos->count() }}</h3>
+                    <h3>{{ $indicadores['total'] }}</h3>
                     <p>Total Productos</p>
                 </div>
             </div>
@@ -43,7 +43,7 @@
             <div class="stat-card-mini stat-card-green">
                 <div class="stat-mini-icon"><i class="fas fa-check-circle"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $productos->where('estado', 1)->count() }}</h3>
+                    <h3>{{ $indicadores['activos'] }}</h3>
                     <p>Activos</p>
                 </div>
             </div>
@@ -52,7 +52,7 @@
             <div class="stat-card-mini stat-card-orange">
                 <div class="stat-mini-icon"><i class="fas fa-exclamation-triangle"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $productos->filter(function($p){ return $p->stockActual <= $p->stockMinimo; })->count() }}</h3>
+                    <h3>{{ $indicadores['stockBajo'] }}</h3>
                     <p>Stock Bajo</p>
                 </div>
             </div>
@@ -61,7 +61,7 @@
             <div class="stat-card-mini stat-card-purple">
                 <div class="stat-mini-icon"><i class="fas fa-ban"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $productos->where('estado', 0)->count() }}</h3>
+                    <h3>{{ $indicadores['inactivos'] }}</h3>
                     <p>Inactivos</p>
                 </div>
             </div>
@@ -72,15 +72,36 @@
     <div class="data-card">
         <div class="data-card-header">
             <h4 class="data-card-title"><i class="fas fa-list"></i> Listado de Productos</h4>
-            <div class="table-actions">
-                <button class="btn-export" onclick="exportarExcel()">
-                    <i class="fas fa-file-excel"></i> Excel
-                </button>
-                <button class="btn-export" onclick="exportarPDF()">
-                    <i class="fas fa-file-pdf"></i> PDF
-                </button>
-            </div>
+            @include('partials.botones-exportar')
         </div>
+
+        {{-- Filtros: se aplican en el servidor con la misma consulta que las exportaciones. --}}
+        <form class="filter-bar" id="form-filtros" method="GET" action="{{ route('productos.index') }}">
+            <div class="filter-group">
+                <label for="f_q"><i class="fas fa-search"></i> Buscar</label>
+                <input type="search" id="f_q" name="q" class="filter-input" maxlength="100"
+                       placeholder="Producto o proveedor" value="{{ $filtros['q'] ?? '' }}">
+            </div>
+            <div class="filter-group">
+                <label for="f_estado"><i class="fas fa-toggle-on"></i> Estado</label>
+                <select id="f_estado" name="estado" class="filter-input">
+                    <option value="">Todos</option>
+                    <option value="activo" @selected(($filtros['estado'] ?? '') === 'activo')>Activos</option>
+                    <option value="inactivo" @selected(($filtros['estado'] ?? '') === 'inactivo')>Inactivos</option>
+                </select>
+            </div>
+            <label class="filter-check">
+                <input type="checkbox" name="stock_bajo" value="1" @checked(! empty($filtros['stock_bajo']))> Solo stock bajo
+            </label>
+            <button type="submit" class="btn-filter-apply">
+                <i class="fas fa-filter"></i> Filtrar
+            </button>
+            @if($filtros)
+            <a href="{{ route('productos.index') }}" class="btn-filter-clear">
+                <i class="fas fa-times"></i> Limpiar
+            </a>
+            @endif
+        </form>
 
         <div class="data-card-body">
             <div class="table-responsive">
@@ -200,12 +221,7 @@
             </div>
         </div>
 
-        <div class="card-footer">
-            <small class="text-muted">
-                <i class="fas fa-info-circle mr-1"></i>
-                Total: <strong>{{ $productos->count() }}</strong> producto(s) registrados
-            </small>
-        </div>
+        @include('partials.paginacion', ['paginador' => $productos, 'sufijo' => $filtros ? ' que cumplen el filtro' : ''])
     </div>
 
 </div>
@@ -254,105 +270,19 @@ $(document).ready(function () {
         $('#example1').DataTable().destroy();
     }
 
+    // Paginación, filtros y búsqueda los hace el servidor (formulario de arriba).
+    // DataTables solo da el estilo de la tabla.
     dtProductos = $('#example1').DataTable({
         responsive: false,
-        lengthChange: true,
         autoWidth: false,
-        pageLength: 25,
-        order: [[0, 'asc']],
-        columnDefs: [{ targets: 'col-acciones', orderable: false }],
+        searching: false,
+        paging: false,
+        info: false,
+        ordering: false,
         language: {
-            sLengthMenu:   "Mostrar _MENU_ registros",
-            sSearch:       "",
-            sSearchPlaceholder: "Buscar...",
-            sZeroRecords:  "No se encontraron resultados",
-            sEmptyTable: $('#tabla-vacia').html(),
-            sInfo:         "_START_ – _END_ de _TOTAL_ registros",
-            sInfoEmpty:    "0 registros",
-            sInfoFiltered: "(filtrado de _MAX_)",
-            sLoadingRecords: "Cargando...",
-            oPaginate: {
-                sFirst:    '<i class="fas fa-angle-double-left"></i>',
-                sPrevious: '<i class="fas fa-angle-left"></i>',
-                sNext:     '<i class="fas fa-angle-right"></i>',
-                sLast:     '<i class="fas fa-angle-double-right"></i>'
-            }
+            sZeroRecords: "No se encontraron resultados",
+            sEmptyTable: $('#tabla-vacia').html()
         },
-        buttons: [
-            {
-                extend: 'excel',
-                text: 'Excel',
-                filename: 'Productos_Kairos',
-                exportOptions: { columns: [0, 1, 2, 3, 4, 5, 6, 7] }
-            },
-            {
-                extend: 'pdf',
-                title: '',
-                messageTop: '',
-                messageBottom: '',
-                filename: 'Productos_Kairos',
-                orientation: 'landscape',
-                pageSize: 'A4',
-                exportOptions: { columns: [0, 1, 2, 3, 4, 5, 6, 7] },
-                customize: function(doc) {
-                    doc.pageMargins = [30, 50, 30, 40];
-                    doc.content.unshift(
-                        {
-                            columns: [
-                                {
-                                    stack: [
-                                        kairosLogoBlock(),
-                                        { text: 'Sistema de Gestión Empresarial', fontSize: 7, color: '#9ca3af', margin: [0, 3, 0, 0] }
-                                    ],
-                                    width: 90
-                                },
-                                {
-                                    stack: [
-                                        { text: 'KAIROS', fontSize: 18, bold: true, color: '#cfa63b', margin: [0, 4, 0, 0] },
-                                        { text: 'Reporte de Productos', fontSize: 11, bold: true, color: '#1a1d23', margin: [0, 2, 0, 0] },
-                                        { text: new Date().toLocaleDateString('es-CO', {year:'numeric',month:'long',day:'numeric'}), fontSize: 8, color: '#9ca3af', margin: [0, 2, 0, 0] }
-                                    ]
-                                },
-                                {
-                                    text: '',
-                                    width: 90,
-                                    alignment: 'right'
-                                }
-                            ],
-                            margin: [0, 0, 0, 6]
-                        },
-                        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 762, y2: 0, lineWidth: 2, lineColor: '#cfa63b' }], margin: [0, 0, 0, 10] }
-                    );
-                    var tbl = doc.content.find(function(c) { return c.table; });
-                    var body = tbl.table.body;
-                    tbl.table.widths = [22, '*', 60, 60, 60, 60, 42, 36];
-                    body[0] = body[0].map(function(c) {
-                        return { text: typeof c === 'object' ? c.text : c, fillColor: '#1a1d23', color: '#e0bf6b', bold: true, fontSize: 7.5, alignment: 'center' };
-                    });
-                    for (var i = 1; i < body.length; i++) {
-                        var fill = i % 2 === 0 ? '#f3f4f6' : null;
-                        body[i] = body[i].map(function(c) {
-                            return { text: typeof c === 'object' ? c.text : c, fontSize: 7.5, color: '#374151', fillColor: fill };
-                        });
-                    }
-                    tbl.layout = {
-                        hLineWidth: function(i) { return i <= 1 ? 1.5 : 0.5; },
-                        vLineWidth: function() { return 0; },
-                        hLineColor: function(i) { return i <= 1 ? '#cfa63b' : '#e5e7eb'; },
-                        paddingLeft: function() { return 5; },
-                        paddingRight: function() { return 5; },
-                        paddingTop: function() { return 4; },
-                        paddingBottom: function() { return 4; }
-                    };
-                    doc.footer = function(page, pages) {
-                        return { columns: [
-                            { text: 'Kairos · Precios en Pesos Colombianos (COP)', fontSize: 7, color: '#9ca3af', margin: [30, 8] },
-                            { text: 'Página ' + page + ' de ' + pages, fontSize: 7, color: '#9ca3af', alignment: 'right', margin: [0, 8, 30, 0] }
-                        ]};
-                    };
-                }
-            }
-        ],
         drawCallback: function () {
             $('#example1 .toggle-class').each(function () {
                 if (!$(this).data('bs.toggle')) { $(this).bootstrapToggle(); }
@@ -360,9 +290,6 @@ $(document).ready(function () {
         }
     });
 });
-
-function exportarExcel() { dtProductos.button(0).trigger(); }
-function exportarPDF()   { dtProductos.button(1).trigger(); }
 
 function confirmDelete(id) {
     Swal.fire({
@@ -381,4 +308,5 @@ function confirmDelete(id) {
     });
 }
 </script>
+@include('partials.filtros-script')
 @endpush

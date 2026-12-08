@@ -1,66 +1,70 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Kairos
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sistema de facturación, inventario y cartera para un negocio pequeño en Colombia.
+Hecho con Laravel 11, Blade (AdminLTE / Bootstrap 4), DomPDF y MySQL.
 
-## About Laravel
+## Qué hace
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Sección | Módulos |
+|---|---|
+| **Ventas** | Facturas con consecutivo, IVA incluido, descuentos por línea y generales, contado o crédito (plazo por cliente), PDF, exportación a Excel/PDF e impresión en lote. Clientes y vendedores. |
+| **Compras** | Compras con IVA y descuentos que suman stock y actualizan el precio de compra. Proveedores. |
+| **Inventario** | Productos con 3 precios de venta y stock mínimo, kardex de todos los movimientos y ajustes manuales con motivo. |
+| **Cartera** | Cuentas por cobrar y por pagar con abonos, protegidas contra doble clic; anulación de abonos con motivo. |
+| **Configuración** | Usuarios con rol administrador o usuario, bitácora de auditoría. |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Reglas que se respetan en todo el sistema:
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- Los documentos contables **no se borran**: se anulan con motivo y quedan en la auditoría.
+- Todo movimiento de stock pasa por el **kardex**, dentro de una transacción y con bloqueo de filas.
+- Los listados se paginan y filtran en el servidor; las exportaciones usan la misma consulta que la pantalla.
+- Cada usuario debe cambiar su contraseña en el primer ingreso.
 
-## Learning Laravel
+## Estructura
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+```
+app/Http/Controllers   controladores (delgados)
+app/Http/Requests      validaciones (Form Requests)
+app/Services           lógica de negocio (FacturaService, CompraService)
+app/Models             modelos Eloquent y scopes de filtros
+app/Support            utilidades: IVA, dinero, Excel, SQL compatible MySQL/SQLite
+app/Console/Commands   mantenimiento: verificar y reconciliar carteras, depurar auditoría, roles
+resources/views        vistas Blade
+tests/                 pruebas Pest (Feature y Unit)
+```
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+## Instalación local
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Requisitos: PHP 8.2+, Composer, MySQL o MariaDB, Node (solo para recompilar estilos).
 
-## Laravel Sponsors
+```bash
+composer install
+cp .env.example .env          # ajustar DB_*, APP_URL, datos KAIROS_* y SESSION_SECURE_COOKIE=false en local sin https
+php artisan key:generate
+php artisan migrate
+php artisan db:seed           # crea admin@kairos.com y muestra su contraseña temporal una sola vez
+php artisan serve
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Pruebas
 
-### Premium Partners
+Corren sobre SQLite en memoria, sin tocar la base de datos real:
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+```bash
+php artisan test
+```
 
-## Contributing
+Toda consulta debe funcionar en MySQL (producción) y en SQLite (pruebas). Lo que cambia entre
+motores va en `App\Support\Sql`.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Comandos útiles
 
-## Code of Conduct
+```bash
+php artisan cartera:verificar        # lista inconsistencias de cartera sin modificar nada
+php artisan usuarios:rol {email} {rol}
+php artisan auditoria:depurar        # borra auditoría más antigua que KAIROS_AUDITORIA_RETENCION_DIAS
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Despliegue
 
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Ver [DESPLIEGUE.md](DESPLIEGUE.md).

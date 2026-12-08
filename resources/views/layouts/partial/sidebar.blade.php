@@ -20,7 +20,7 @@
     </div>
     <div class="kairos-user-info">
       <span class="kairos-user-name">{{ Str::limit(Auth::user()->name, 18) }}</span>
-      <span class="kairos-user-role">Administrador</span>
+      <span class="kairos-user-role">{{ \App\Models\User::ROLES[Auth::user()->rol] ?? 'Usuario' }}</span>
     </div>
     <div class="kairos-user-status"></div>
   </div>
@@ -51,131 +51,26 @@
         </a>
       </li>
 
-      <!-- SECCIÓN: Gestión -->
+      {{-- Secciones y módulos: App\Support\Menu. Las secciones vacías no se muestran. --}}
+      @foreach(\App\Support\Menu::para(auth()->user()) as $seccion => $modulos)
       <li class="kairos-nav-section">
-        <span>Gestión</span>
+        <span>{{ $seccion }}</span>
       </li>
-
+      @foreach($modulos as $m)
+      @php $activo = request()->routeIs($m['activo']); $badge = isset($m['badge']) ? ($m['badge'])() : 0; @endphp
       <li class="kairos-nav-item menu-item">
-        <a href="{{ route('productos.index') }}"
-           class="kairos-nav-link {{ request()->routeIs('productos.*') ? 'active' : '' }}"
-           data-search="productos inventario stock">
-          <span class="kairos-nav-icon"><i class="fas fa-boxes"></i></span>
-          <span class="kairos-nav-label">Productos</span>
-          @php $sbCount = \App\Models\Producto::where('estado',1)->whereColumn('stockActual','<=','stockMinimo')->count(); @endphp
-          @if($sbCount > 0)
-            <span class="kairos-nav-badge kairos-badge-danger">{{ $sbCount }}</span>
+        <a href="{{ route($m['ruta']) }}"
+           class="kairos-nav-link {{ $activo ? 'active' : '' }}"
+           data-search="{{ $m['buscar'] }} {{ mb_strtolower($seccion) }}">
+          <span class="kairos-nav-icon"><i class="fas {{ $m['icono'] }}"></i></span>
+          <span class="kairos-nav-label">{{ $m['etiqueta'] }}</span>
+          @if($badge > 0)
+            <span class="kairos-nav-badge kairos-badge-danger">{{ $badge }}</span>
           @endif
         </a>
       </li>
-
-      <li class="kairos-nav-item menu-item">
-        <a href="{{ route('movimientos.index') }}"
-           class="kairos-nav-link {{ request()->routeIs('movimientos.*') ? 'active' : '' }}"
-           data-search="movimientos stock historial">
-          <span class="kairos-nav-icon"><i class="fas fa-history"></i></span>
-          <span class="kairos-nav-label">Movimientos</span>
-        </a>
-      </li>
-
-      <li class="kairos-nav-item menu-item">
-        <a href="{{ route('clientes.index') }}"
-           class="kairos-nav-link {{ request()->routeIs('clientes.*') ? 'active' : '' }}"
-           data-search="clientes">
-          <span class="kairos-nav-icon"><i class="fas fa-users"></i></span>
-          <span class="kairos-nav-label">Clientes</span>
-        </a>
-      </li>
-
-      <li class="kairos-nav-item menu-item">
-        <a href="{{ route('proveedores.index') }}"
-           class="kairos-nav-link {{ request()->routeIs('proveedores.*') ? 'active' : '' }}"
-           data-search="proveedores">
-          <span class="kairos-nav-icon"><i class="fas fa-truck"></i></span>
-          <span class="kairos-nav-label">Proveedores</span>
-        </a>
-      </li>
-
-      <li class="kairos-nav-item menu-item">
-        <a href="{{ route('vendedores.index') }}"
-           class="kairos-nav-link {{ request()->routeIs('vendedores.*') ? 'active' : '' }}"
-           data-search="vendedores">
-          <span class="kairos-nav-icon"><i class="fas fa-user-tie"></i></span>
-          <span class="kairos-nav-label">Vendedores</span>
-        </a>
-      </li>
-
-      <!-- SECCIÓN: Operaciones -->
-      <li class="kairos-nav-section">
-        <span>Operaciones</span>
-      </li>
-
-      <li class="kairos-nav-item menu-item">
-        <a href="{{ route('facturas.index') }}"
-           class="kairos-nav-link {{ request()->routeIs('facturas.*') ? 'active' : '' }}"
-           data-search="facturas ventas">
-          <span class="kairos-nav-icon"><i class="fas fa-file-invoice-dollar"></i></span>
-          <span class="kairos-nav-label">Facturas</span>
-        </a>
-      </li>
-
-      <li class="kairos-nav-item menu-item">
-        <a href="{{ route('compras.index') }}"
-           class="kairos-nav-link {{ request()->routeIs('compras.*') ? 'active' : '' }}"
-           data-search="compras órdenes">
-          <span class="kairos-nav-icon"><i class="fas fa-shopping-cart"></i></span>
-          <span class="kairos-nav-label">Compras</span>
-        </a>
-      </li>
-
-      <!-- SECCIÓN: Finanzas -->
-      <li class="kairos-nav-section">
-        <span>Finanzas</span>
-      </li>
-
-      <li class="kairos-nav-item menu-item">
-        <a href="{{ route('carteraProveedores.index') }}"
-           class="kairos-nav-link {{ request()->routeIs('carteraProveedores.*') ? 'active' : '' }}"
-           data-search="cartera proveedores cuentas pagar">
-          <span class="kairos-nav-icon"><i class="fas fa-money-check-alt"></i></span>
-          <span class="kairos-nav-label">Cartera Proveedores</span>
-        </a>
-      </li>
-
-      <li class="kairos-nav-item menu-item">
-        <a href="{{ route('carteraClientes.index') }}"
-           class="kairos-nav-link {{ request()->routeIs('carteraClientes.*') ? 'active' : '' }}"
-           data-search="cartera clientes cuentas cobrar">
-          <span class="kairos-nav-icon"><i class="fas fa-wallet"></i></span>
-          <span class="kairos-nav-label">Cartera Clientes</span>
-        </a>
-      </li>
-
-      <!-- SECCIÓN: Control (solo administradores) -->
-      @if(auth()->user()?->esAdmin())
-      <li class="kairos-nav-section">
-        <span>Control</span>
-      </li>
-
-      <li class="kairos-nav-item menu-item">
-        <a href="{{ route('auditoria.index') }}"
-           class="kairos-nav-link {{ request()->routeIs('auditoria.*') ? 'active' : '' }}"
-           data-search="auditoria bitacora historial cambios usuarios">
-          <span class="kairos-nav-icon"><i class="fas fa-shield-alt"></i></span>
-          <span class="kairos-nav-label">Auditoría</span>
-        </a>
-      </li>
-
-      <li class="kairos-nav-item menu-item">
-        <a href="{{ route('usuarios.index') }}"
-           class="kairos-nav-link {{ request()->routeIs('usuarios.*') ? 'active' : '' }}"
-           data-search="usuarios cuentas roles administrador acceso">
-          <span class="kairos-nav-icon"><i class="fas fa-user-shield"></i></span>
-          <span class="kairos-nav-label">Usuarios</span>
-        </a>
-      </li>
-      @endif
-
+      @endforeach
+      @endforeach
     </ul>
   </nav>
 
@@ -379,6 +274,16 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!link) return;
             var haystack = (link.textContent + ' ' + (link.getAttribute('data-search') || '')).toLowerCase();
             item.style.display = (term && !haystack.includes(term)) ? 'none' : '';
+        });
+
+        // Oculta el título de una sección cuando ninguno de sus módulos coincide.
+        document.querySelectorAll('.kairos-nav-list .kairos-nav-section').forEach(function (seccion) {
+            var visible = false, el = seccion.nextElementSibling;
+            while (el && !el.classList.contains('kairos-nav-section')) {
+                if (el.classList.contains('menu-item') && el.style.display !== 'none') visible = true;
+                el = el.nextElementSibling;
+            }
+            seccion.style.display = visible ? '' : 'none';
         });
     });
 

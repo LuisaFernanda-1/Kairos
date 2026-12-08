@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\ReglaNegocioException;
+use App\Http\Requests\FiltroComprasRequest;
+use App\Http\Requests\StoreCompraRequest;
 use App\Models\Abono;
 use App\Models\CarteraProveedor;
 use App\Models\Compra;
 use App\Models\MovimientoStock;
 use App\Models\Producto;
 use App\Models\Proveedor;
+use App\Services\CompraService;
+use App\Support\ExportadorListado;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
 use Illuminate\Database\QueryException;
@@ -19,11 +23,34 @@ use Illuminate\Support\Facades\Validator;
 
 class CompraController extends Controller
 {
-    public function index()
+    public function index(FiltroComprasRequest $request)
     {
-        $compras = Compra::with(['proveedor', 'detallesCompra.producto', 'carteraProveedor'])->get();
+        $filtros = $request->filtros();
+        $consulta = Compra::with(['proveedor', 'carteraProveedor'])->filtrarListado($filtros);
 
-        return view('compras.index', compact('compras'));
+        if ($formato = $request->exportar()) {
+            $compras = $consulta->orderBy('id')->get();
+
+            return ExportadorListado::responder($formato, 'Reporte de compras', [
+                ['titulo' => 'Número', 'ancho' => 10], ['titulo' => 'Fecha', 'tipo' => 'fecha', 'ancho' => 12],
+                ['titulo' => 'Proveedor', 'ancho' => 34], ['titulo' => 'Total', 'tipo' => 'dinero', 'ancho' => 14],
+                ['titulo' => 'Saldo', 'tipo' => 'dinero', 'ancho' => 14], ['titulo' => 'Estado', 'ancho' => 12],
+            ], $compras->map(fn (Compra $c) => [
+                $c->numero_formateado,
+                \Carbon\Carbon::parse($c->fecha_compra),
+                $c->proveedor->nombre ?? '—',
+                (float) $c->total_compra,
+                (float) ($c->carteraProveedor->saldo_pendiente ?? 0),
+                $c->estadoListado(),
+                '_anulada' => $c->estadoListado() === 'Anulada',
+            ]), $request->resumen(), 'compras_'.now()->format('Y-m-d'));
+        }
+
+        return view('compras.index', [
+            'compras' => $consulta->orderByDesc('id')->paginate(self::POR_PAGINA)->withQueryString(),
+            'indicadores' => Compra::indicadores(),
+            'filtros' => $filtros,
+        ]);
     }
 
     public function create()
@@ -37,147 +64,25 @@ class CompraController extends Controller
         return view('compras.create', compact('proveedores', 'productos'));
     }
 
-    public function store(Request $request)
+    public function store(StoreCompraRequest $request, CompraService $servicio)
     {
-        DB::beginTransaction();
-
         try {
-            $validator = Validator::make($request->all(), [
-                'proveedor_id' => 'required|exists:proveedores,id',
-                'fecha_compra' => 'required|date|before_or_equal:today',
-                'modalidad_pago' => 'required|in:contado,credito',
-                'detalles' => 'required|array|min:1',
-                'detalles.*.producto_id' => 'required|exists:productos,id',
-                'detalles.*.cantidad' => 'required|integer|min:1', // las columnas de cantidad y stock son enteras
-                'detalles.*.precio_unitario' => 'required|numeric|min:0',
-                'detalles.*.descuento_tipo' => 'nullable|in:porcentaje,fijo',
-                'detalles.*.descuento_valor' => 'nullable|numeric|min:0',
-                'detalles.*.iva_tasa' => 'nullable|numeric|min:0|max:0.19',
-                'descuento_general_tipo' => 'nullable|in:porcentaje,fijo',
-                'descuento_general_valor' => 'nullable|numeric|min:0',
-            ])->after(function ($validator) use ($request) {
-                foreach ($request->input('detalles', []) as $i => $det) {
-                    $tipo = $det['descuento_tipo'] ?? null;
-                    $val = $det['descuento_valor'] ?? null;
-                    if ($tipo === 'porcentaje' && $val !== '' && $val !== null && (float) $val > 100) {
-                        $validator->errors()->add("detalles.$i.descuento_valor", 'El descuento porcentual por línea no puede ser mayor a 100%.');
-                    }
-                }
-                $gTipo = $request->input('descuento_general_tipo');
-                $gVal = $request->input('descuento_general_valor');
-                if ($gTipo === 'porcentaje' && $gVal !== '' && $gVal !== null && (float) $gVal > 100) {
-                    $validator->errors()->add('descuento_general_valor', 'El descuento general porcentual no puede ser mayor a 100%.');
-                }
-            });
-
-            $validated = $validator->validate();
-
-            $genTipo = $validated['descuento_general_tipo'] ?? null;
-            $genValor = isset($validated['descuento_general_valor']) && $validated['descuento_general_valor'] !== ''
-                ? (float) $validated['descuento_general_valor']
-                : null;
-
-            // Desglose IVA INCLUIDO: precio_compra ya trae el IVA (como en Facturación).
-            // Descuento de línea sobre el bruto, y descuento general proporcional sobre
-            // el total agregado; de ahí se extraen base gravable e IVA de cada línea.
-            $procesado = Compra::desglosarCompra($validated['detalles'], $genTipo, $genValor);
-            $totalCompra = $procesado['total'];
-
-            $esContado = $validated['modalidad_pago'] === 'contado';
-
-            $compra = Compra::create([
-                'proveedor_id' => $validated['proveedor_id'],
-                'fecha_compra' => $validated['fecha_compra'],
-                'total_compra' => $totalCompra,
-                'descuento_general_tipo' => $genTipo,
-                'descuento_general_valor' => $genValor,
-                'subtotal_base' => $procesado['base'],
-                'iva_total' => $procesado['iva'],
-                'redondeo' => $procesado['redondeo'],
-                'estado' => $esContado ? 1 : 0,
-                'registrado_por' => auth()->id(),
-            ]);
-
-            // Bloquea los productos (en orden de id) hasta el commit para que una venta o
-            // compra simultánea no pise el stock que se está sumando.
-            $productos = Producto::whereIn('id', collect($validated['detalles'])->pluck('producto_id'))
-                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-
-            foreach ($procesado['lineas'] as $i => $linea) {
-                $detalle = $validated['detalles'][$i];
-
-                $compra->detallesCompra()->create([
-                    'producto_id' => $detalle['producto_id'],
-                    'cantidad' => $detalle['cantidad'],
-                    'precio_unitario' => $detalle['precio_unitario'],
-                    'subtotal' => $linea['bruto'],
-                    'descuento_tipo' => $detalle['descuento_tipo'] ?? null,
-                    'descuento_valor' => isset($detalle['descuento_valor']) && $detalle['descuento_valor'] !== ''
-                        ? $detalle['descuento_valor']
-                        : null,
-                    'iva_tasa' => $linea['tasa'],
-                    'base_gravable' => $linea['base'],
-                    'iva_linea' => $linea['iva'],
-                ]);
-
-                $producto = $productos->get($detalle['producto_id']);
-                $stockAntes = $producto->stockActual;
-                $producto->stockActual += $detalle['cantidad'];
-                $producto->precio_compra = $detalle['precio_unitario'];
-                $producto->save();
-
-                MovimientoStock::create([
-                    'producto_id' => $producto->id,
-                    'tipo' => 'entrada',
-                    'cantidad' => $detalle['cantidad'],
-                    'stock_antes' => $stockAntes,
-                    'stock_despues' => $producto->stockActual,
-                    'referencia_tipo' => 'compra',
-                    'referencia_id' => $compra->id,
-                    'registrado_por' => auth()->id(),
-                ]);
-            }
-
-            // Cartera del proveedor: a crédito queda pendiente (saldo = total);
-            // de contado se registra con saldo en 0 y no requiere registrar pago.
-            $cartera = CarteraProveedor::create([
-                'compra_id' => $compra->id,
-                'monto_total' => $totalCompra,
-                'saldo_pendiente' => $esContado ? 0 : $totalCompra,
-                'estado' => $esContado ? false : true,
-                'fecha_vencimiento' => $esContado
-                    ? \Carbon\Carbon::parse($validated['fecha_compra'])
-                    : \Carbon\Carbon::parse($validated['fecha_compra'])->addDays(30),
-            ]);
-
-            // Mantiene estado y saldo sincronizados desde el primer momento.
-            $cartera->recalcular();
-
-            DB::commit();
-
-            $modo = $esContado ? 'Pagado de contado' : 'Pendiente a crédito';
-
-            return redirect()->route('compras.index')
-                ->with('success', 'Compra #'.$compra->id.' registrada. Total: $'.number_format($totalCompra, 0, ',', '.').' | '.$modo);
-
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            DB::rollBack();
-
-            return redirect()->back()->withErrors($e->validator)->withInput();
-
+            $compra = $servicio->crear($request->datos(), auth()->id());
         } catch (ReglaNegocioException $e) {
-            DB::rollBack();
-
             return redirect()->back()->with('error', $e->getMessage())->withInput();
-
         } catch (\Exception $e) {
-            DB::rollBack();
             Log::error('Error al registrar compra', ['exception' => $e]);
 
             return redirect()->back()
                 ->with('error', 'No se pudo registrar la compra. Intente de nuevo o contacte al administrador.')
                 ->withInput();
         }
+
+        $modo = $request->datos()['contado'] ? 'Pagado de contado' : 'Pendiente a crédito';
+
+        return redirect()->route('compras.index')
+            ->with('success', 'Compra '.$compra->numero_formateado.' registrada. Total: $'
+                .number_format((float) $compra->total_compra, 0, ',', '.').' | '.$modo);
     }
 
     public function show(Compra $compra)
