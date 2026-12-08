@@ -3,17 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\Proveedor;
-use Illuminate\Http\Request;
-use Illuminate\Database\QueryException;
 use Exception;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class ProveedorController extends Controller
 {
     public function index()
     {
         $proveedores = Proveedor::all();
+
         return view('proveedores.index', compact('proveedores'));
     }
 
@@ -30,15 +31,15 @@ class ProveedorController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'nombre'             => 'required|string|max:255',
-            'tipo_persona'       => 'required|in:Natural,Jurídica',
+            'nombre' => 'required|string|max:255',
+            'tipo_persona' => 'required|in:Natural,Jurídica',
             'regimen_tributario' => 'required|string|max:100',
-            'nit'                => 'nullable|string|max:20|unique:proveedores,nit',
-            'telefono'           => 'nullable|string|max:15',
+            'nit' => 'nullable|string|max:20|unique:proveedores,nit',
+            'telefono' => 'nullable|string|max:15',
             'correo_electronico' => 'nullable|email',
-            'direccion'          => 'nullable|string|max:255',
-            'municipio'          => 'nullable|string|max:100',
-            'estado'             => 'required|boolean',
+            'direccion' => 'nullable|string|max:255',
+            'municipio' => 'nullable|string|max:100',
+            'estado' => 'required|boolean',
         ]);
 
         $validated['registrado_por'] = Auth::id();
@@ -55,15 +56,15 @@ class ProveedorController extends Controller
     public function update(Request $request, Proveedor $proveedor)
     {
         $validated = $request->validate([
-            'nombre'             => 'required|string|max:255',
-            'tipo_persona'       => 'required|in:Natural,Jurídica',
+            'nombre' => 'required|string|max:255',
+            'tipo_persona' => 'required|in:Natural,Jurídica',
             'regimen_tributario' => 'required|string|max:100',
-            'nit'                => 'nullable|string|max:20|unique:proveedores,nit,' . $proveedor->id,
-            'telefono'           => 'nullable|string|max:15',
+            'nit' => 'nullable|string|max:20|unique:proveedores,nit,'.$proveedor->id,
+            'telefono' => 'nullable|string|max:15',
             'correo_electronico' => 'nullable|email',
-            'direccion'          => 'nullable|string|max:255',
-            'municipio'          => 'nullable|string|max:100',
-            'estado'             => 'required|boolean',
+            'direccion' => 'nullable|string|max:255',
+            'municipio' => 'nullable|string|max:100',
+            'estado' => 'required|boolean',
         ]);
 
         $proveedor->update($validated);
@@ -75,20 +76,30 @@ class ProveedorController extends Controller
     {
         try {
             $proveedor->delete();
+
             return redirect()->route('proveedores.index')->with('success', 'Proveedor eliminado exitosamente.');
         } catch (QueryException $e) {
-            Log::error('Error al eliminar proveedor: ' . $e->getMessage());
+            Log::error('Error al eliminar proveedor: '.$e->getMessage());
+
             return redirect()->route('proveedores.index')->with('error', 'El proveedor tiene información relacionada y no puede ser eliminado.');
         } catch (Exception $e) {
-            Log::error('Error inesperado al eliminar proveedor: ' . $e->getMessage());
+            Log::error('Error inesperado al eliminar proveedor: '.$e->getMessage());
+
             return redirect()->route('proveedores.index')->with('error', 'Error inesperado al eliminar el proveedor.');
         }
     }
 
     public function cambioestadoproveedor(Request $request)
     {
-        $proveedor = Proveedor::find($request->id);
-        $proveedor->estado = $request->estado;
+        $validated = $request->validate([
+            'id' => 'required|integer|exists:proveedores,id',
+            'estado' => 'required|boolean',
+        ]);
+
+        $proveedor = Proveedor::findOrFail($validated['id']);
+        $proveedor->estado = $validated['estado'];
         $proveedor->save();
+
+        return response()->json(['success' => true, 'message' => 'Estado actualizado correctamente.']);
     }
 }

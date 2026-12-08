@@ -2,8 +2,9 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v={{ filemtime(public_path('favicon.ico')) }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Kairos - Gestión del tiempo">
+    <meta name="description" content="Kairos - Gestión de inventario para tu negocio de suplementos">
     <title>{{ config('app.name', 'Kairos') }}</title>
     <style>
         * {
@@ -216,20 +217,17 @@
 <body>
     <div class="container">
         <div class="logo">
-            <img src="{{ asset('img/kairosimg.jpeg') }}" alt="Logo de Kairos">
+            <img src="{{ asset('img/logo-kairos-web.jpg') }}" alt="Logo de Kairos">
         </div>
 
         <div class="welcome-text">
             <h1>Bienvenido a Kairos</h1>
-            <p>Gestiona tu tiempo de manera inteligente</p>
+            <p>Gestiona tu inventario, impulsa tu negocio.</p>
         </div>
 
         <div class="button-group">
             <a href="{{ route('login') }}" class="button button-primary">
                 <span>Iniciar Sesión</span>
-            </a>
-            <a href="{{ route('register') }}" class="button button-secondary">
-                <span>Crear Cuenta</span>
             </a>
         </div>
     </div>

@@ -34,7 +34,7 @@
             <div class="stat-card-mini stat-card-blue">
                 <div class="stat-mini-icon"><i class="fas fa-file-invoice"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $facturas->count() }}</h3>
+                    <h3>{{ $todas->count() }}</h3>
                     <p>Total Facturas</p>
                 </div>
             </div>
@@ -43,7 +43,7 @@
             <div class="stat-card-mini stat-card-green">
                 <div class="stat-mini-icon"><i class="fas fa-check-circle"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $facturas->where('estado', 1)->count() }}</h3>
+                    <h3>{{ $todas->filter(fn($f) => ! $f->anulada && $f->carteraCliente && $f->carteraCliente->estadoTexto() === 'Pagado')->count() }}</h3>
                     <p>Pagadas</p>
                 </div>
             </div>
@@ -52,7 +52,7 @@
             <div class="stat-card-mini stat-card-orange">
                 <div class="stat-mini-icon"><i class="fas fa-clock"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $facturas->where('estado', 0)->count() }}</h3>
+                    <h3>{{ $todas->filter(fn($f) => ! $f->anulada && (! $f->carteraCliente || $f->carteraCliente->estadoTexto() !== 'Pagado'))->count() }}</h3>
                     <p>Pendientes</p>
                 </div>
             </div>
@@ -61,7 +61,7 @@
             <div class="stat-card-mini stat-card-purple">
                 <div class="stat-mini-icon"><i class="fas fa-dollar-sign"></i></div>
                 <div class="stat-mini-content">
-                    <h3>${{ number_format($facturas->sum('total'), 0, ',', '.') }}</h3>
+                    <h3>${{ number_format($todas->where('anulada', false)->sum('total'), 0, ',', '.') }}</h3>
                     <p>Total General</p>
                 </div>
             </div>
@@ -72,38 +72,59 @@
     <div class="data-card">
         <div class="data-card-header">
             <h4 class="data-card-title"><i class="fas fa-list"></i> Listado de Facturas</h4>
+            {{-- Exportan en el servidor todas las facturas del filtro actual (no solo la página visible). --}}
             <div class="table-actions">
-                <button class="btn-export" onclick="exportarExcel()">
+                <a class="btn-export" id="btn-exportar-excel" title="Excel con las facturas del filtro"
+                   href="{{ route('facturas.exportar.excel', $filtros) }}">
                     <i class="fas fa-file-excel"></i> Excel
-                </button>
-                <button class="btn-export" onclick="exportarPDF()">
+                </a>
+                <a class="btn-export" id="btn-exportar-pdf" title="Reporte PDF con las facturas del filtro" target="_blank"
+                   href="{{ route('facturas.exportar.pdf', $filtros) }}">
                     <i class="fas fa-file-pdf"></i> PDF
-                </button>
+                </a>
+                <a class="btn-export" id="btn-imprimir-facturas" target="_blank"
+                   title="Un PDF con cada factura del filtro en su propia página (máximo {{ $limiteImpresion }})"
+                   href="{{ route('facturas.imprimir', $filtros) }}"
+                   data-cantidad="{{ $facturas->count() }}" data-limite="{{ $limiteImpresion }}">
+                    <i class="fas fa-print"></i> Imprimir facturas
+                </a>
             </div>
         </div>
 
-        {{-- Filtros --}}
-        <div class="filter-bar">
+        {{-- Filtros: se aplican en el servidor con la misma consulta que las exportaciones. --}}
+        <form class="filter-bar" id="form-filtros" method="GET" action="{{ route('facturas.index') }}">
             <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Desde</label>
-                <input type="date" id="f_desde" class="filter-input">
+                <label for="f_desde"><i class="fas fa-calendar-alt"></i> Desde</label>
+                <input type="date" id="f_desde" name="desde" class="filter-input" value="{{ $filtros['desde'] ?? '' }}">
             </div>
             <div class="filter-group">
-                <label><i class="fas fa-calendar-alt"></i> Hasta</label>
-                <input type="date" id="f_hasta" class="filter-input">
+                <label for="f_hasta"><i class="fas fa-calendar-alt"></i> Hasta</label>
+                <input type="date" id="f_hasta" name="hasta" class="filter-input" value="{{ $filtros['hasta'] ?? '' }}">
             </div>
             <div class="filter-group">
-                <label><i class="fas fa-toggle-on"></i> Estado</label>
-                <select id="f_estado" class="filter-input">
+                <label for="f_estado"><i class="fas fa-toggle-on"></i> Estado</label>
+                <select id="f_estado" name="estado" class="filter-input">
                     <option value="">Todos</option>
-                    <option value="pagada">Pagadas</option>
-                    <option value="pendiente">Pendientes</option>
+                    <option value="pagada" @selected(($filtros['estado'] ?? '') === 'pagada')>Pagadas</option>
+                    <option value="parcial" @selected(($filtros['estado'] ?? '') === 'parcial')>Parciales</option>
+                    <option value="pendiente" @selected(($filtros['estado'] ?? '') === 'pendiente')>Pendientes</option>
+                    <option value="anulada" @selected(($filtros['estado'] ?? '') === 'anulada')>Anuladas</option>
                 </select>
             </div>
-            <button class="btn-filter-clear" id="f_clear">
-                <i class="fas fa-times"></i> Limpiar
+            <div class="filter-group">
+                <label for="f_q"><i class="fas fa-search"></i> Buscar</label>
+                <input type="search" id="f_q" name="q" class="filter-input" maxlength="100"
+                       placeholder="Cliente, NIT o número" value="{{ $filtros['q'] ?? '' }}">
+            </div>
+            <button type="submit" class="btn-filter-apply">
+                <i class="fas fa-filter"></i> Filtrar
             </button>
-        </div>
+            @if($filtros)
+            <a href="{{ route('facturas.index') }}" class="btn-filter-clear" id="f_clear">
+                <i class="fas fa-times"></i> Limpiar
+            </a>
+            @endif
+        </form>
 
         <div class="data-card-body">
             <div class="table-responsive">
@@ -111,18 +132,23 @@
                     <thead>
                         <tr>
                             <th style="width:5%;"><div class="th-content"><i class="fas fa-hashtag"></i><span>ID</span></div></th>
-                            <th style="width:30%;"><div class="th-content"><i class="fas fa-user"></i><span>Cliente</span></div></th>
+                            <th style="width:27%;"><div class="th-content"><i class="fas fa-user"></i><span>Cliente</span></div></th>
                             <th style="width:12%;"><div class="th-content"><i class="fas fa-calendar"></i><span>Fecha</span></div></th>
-                            <th style="width:16%;"><div class="th-content"><i class="fas fa-dollar-sign"></i><span>Total</span></div></th>
+                            <th style="width:14%;"><div class="th-content"><i class="fas fa-dollar-sign"></i><span>Total</span></div></th>
+                            <th style="width:12%;"><div class="th-content"><i class="fas fa-balance-scale"></i><span>Saldo</span></div></th>
                             <th style="width:10%;"><div class="th-content"><i class="fas fa-toggle-on"></i><span>Estado</span></div></th>
-                            <th style="width:12%;"><div class="th-content"><i class="fas fa-cogs"></i><span>Acciones</span></div></th>
+                            <th class="col-acciones" style="--acciones:4;"><div class="th-content"><i class="fas fa-cogs"></i><span>Acciones</span></div></th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($facturas as $factura)
+                        @foreach($facturas as $factura)
+                        @php
+                            $saldoCartera = $factura->carteraCliente->saldo_pendiente ?? 0;
+                            $puedeAnular = $factura->puedeAnularse() && auth()->user()->esAdmin();
+                        @endphp
                         <tr>
-                            <td class="text-center">
-                                <span class="id-badge">#{{ str_pad($factura->id, 4, '0', STR_PAD_LEFT) }}</span>
+                            <td class="text-center" data-order="{{ $factura->id }}">
+                                <span class="id-badge">{{ $factura->numero_formateado }}</span>
                             </td>
                             <td>
                                 <div class="cliente-cell">
@@ -141,20 +167,40 @@
                                     ${{ number_format($factura->total, 0, ',', '.') }}
                                 </span>
                             </td>
-                            <td class="text-center" data-search="{{ $factura->estado ? 'Pagado pagada' : 'Pendiente' }}">
-                                <input data-type="factura"
-                                       data-id="{{ $factura->id }}"
-                                       class="toggle-class"
-                                       type="checkbox"
-                                       data-onstyle="success"
-                                       data-offstyle="danger"
-                                       data-on="Pagado"
-                                       data-off="Pendiente"
-                                       data-size="xs"
-                                       {{ $factura->estado ? 'checked' : '' }}>
+                            <td class="text-center" data-order="{{ $saldoCartera }}">
+                                <span class="saldo-cell {{ $saldoCartera > 0 ? 'saldo-positivo' : 'saldo-cero' }}">
+                                    ${{ number_format($saldoCartera, 0, ',', '.') }}
+                                </span>
                             </td>
-                            <td class="text-center">
+                            @php $estadoTexto = $factura->estadoListado(); @endphp
+                            <td class="text-center" data-search="{{ $estadoTexto }}">
+                                @if($estadoTexto === 'Anulada')
+                                    <span class="estado-mini estado-mini-anulada" title="{{ $factura->motivo_anulacion }}"><i class="fas fa-ban"></i> Anulada</span>
+                                @elseif($estadoTexto === 'Pagado')
+                                    <span class="estado-mini estado-mini-pagado"><i class="fas fa-check-circle"></i> Pagado</span>
+                                @elseif($estadoTexto === 'Parcial')
+                                    <span class="estado-mini estado-mini-parcial"><i class="fas fa-adjust"></i> Parcial</span>
+                                @else
+                                    <span class="estado-mini estado-mini-pendiente"><i class="fas fa-clock"></i> Pendiente</span>
+                                @endif
+                            </td>
+                            <td class="text-center col-acciones">
+                                {{-- Orden fijo: Abonar, Ver, Imprimir, Anular. Si una acción no aplica se reserva su espacio. --}}
                                 <div class="btn-group-modern">
+                                    @if(! $factura->anulada && $saldoCartera > 0)
+                                    <button type="button"
+                                            class="btn-mini btn-abonar"
+                                            title="Registrar pago"
+                                            data-toggle="tooltip"
+                                            onclick="modalAbonoFacturaAbrir('{{ route('facturas.pagar', $factura->id) }}',
+                                                             '{{ addslashes($factura->cliente->nombre ?? 'Cliente') }}',
+                                                             {{ $saldoCartera }},
+                                                             '{{ \Carbon\Carbon::parse($factura->fecha)->toDateString() }}')">
+                                        <i class="fas fa-hand-holding-usd"></i>
+                                    </button>
+                                    @else
+                                    <span class="btn-mini btn-slot-vacio" aria-hidden="true"></span>
+                                    @endif
                                     <a href="{{ route('facturas.show', $factura) }}"
                                        class="btn-mini btn-ver"
                                        title="Ver"
@@ -168,43 +214,52 @@
                                        target="_blank">
                                         <i class="fas fa-print"></i>
                                     </a>
+                                    @if($puedeAnular)
                                     <button type="button"
-                                            class="btn-mini btn-eliminar"
-                                            title="Eliminar"
+                                            class="btn-mini btn-anular"
+                                            title="Anular factura"
                                             data-toggle="tooltip"
-                                            onclick="confirmDelete({{ $factura->id }})">
-                                        <i class="fas fa-trash-alt"></i>
+                                            onclick="modalAnularFacturaAbrir({{ $factura->id }}, '{{ $factura->numero_formateado }}')">
+                                        <i class="fas fa-ban"></i>
                                     </button>
+                                    @else
+                                    <span class="btn-mini btn-slot-vacio" aria-hidden="true"></span>
+                                    @endif
                                 </div>
-                                <form id="delete-form-{{ $factura->id }}"
-                                      action="{{ route('facturas.destroy', $factura) }}"
+                                @if($puedeAnular)
+                                <form id="anular-form-{{ $factura->id }}"
+                                      action="{{ route('facturas.anular', $factura->id) }}"
                                       method="POST"
                                       style="display:none;">
                                     @csrf
-                                    @method('DELETE')
+                                    <input type="hidden" name="motivo" id="anular-motivo-{{ $factura->id }}" value="">
                                 </form>
+                                @endif
                             </td>
                         </tr>
-                        @empty
-                        <tr>
-                            <td colspan="6" class="text-center py-5">
-                                <div class="empty-state">
-                                    <i class="fas fa-file-invoice"></i>
-                                    <p>No hay facturas registradas</p>
-                                    <small>Comienza creando tu primera factura</small>
-                                </div>
-                            </td>
-                        </tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
+                {{-- Mensaje de tabla vacía: lo muestra DataTables (una fila con colspan rompe DataTables). --}}
+                <div id="tabla-vacia" class="d-none">
+                    <div class="empty-state">
+                        <i class="fas fa-file-invoice"></i>
+                        @if($filtros)
+                        <p>No hay facturas que cumplan el filtro</p>
+                        <small>Cambia las fechas, el estado o la búsqueda</small>
+                        @else
+                        <p>No hay facturas registradas</p>
+                        <small>Comienza creando tu primera factura</small>
+                        @endif
+                    </div>
+                </div>
             </div>
         </div>
 
         <div class="card-footer">
             <small class="text-muted">
                 <i class="fas fa-info-circle mr-1"></i>
-                Total: <strong>{{ $facturas->count() }}</strong> registro(s)
+                Total: <strong>{{ $facturas->count() }}</strong> registro(s)@if($filtros) que cumplen el filtro, de {{ $todas->count() }}@endif
             </small>
         </div>
     </div>
@@ -216,54 +271,27 @@
 .cliente-cell { display:flex; align-items:center; gap:0.4rem; overflow:hidden; }
 .cliente-cell i { color:#3498db; font-size:1rem; flex-shrink:0; }
 .cliente-cell span { font-weight:600; color:#2c3e50; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.date-badge { display:inline-flex; align-items:center; gap:0.3rem; background:#e3f2fd; color:#1976d2; padding:0.3rem 0.6rem; border-radius:5px; font-weight:600; font-size:0.75rem; }
-.date-badge i { font-size:0.7rem; }
-.total-badge { background:linear-gradient(135deg,#27ae60 0%,#229954 100%); color:white; padding:0.3rem 0.8rem; border-radius:15px; font-weight:700; font-size:0.8rem; display:inline-block; }
-.th-content { display:flex; align-items:center; justify-content:center; gap:0.3rem; }
-.th-content i { color:#cfa63b; font-size:0.7rem; }
-.filter-bar { display:flex; align-items:flex-end; flex-wrap:wrap; gap:.75rem; padding:.9rem 1.25rem; background:#f8fafc; border-bottom:1px solid #f3f4f6; }
-.filter-group { display:flex; flex-direction:column; gap:.25rem; }
-.filter-group label { font-size:.72rem; font-weight:700; color:#6b7280; text-transform:uppercase; letter-spacing:.5px; }
-.filter-group label i { color:#cfa63b; margin-right:.25rem; }
-.filter-input { height:34px; border:1.5px solid #e5e7eb; border-radius:8px; padding:0 .75rem; font-size:.82rem; color:#374151; background:white; transition:border-color .2s; outline:none; min-width:130px; }
-.filter-input:focus { border-color:#cfa63b; }
-.btn-filter-clear { height:34px; padding:0 .9rem; background:white; border:1.5px solid #e5e7eb; border-radius:8px; font-size:.78rem; font-weight:600; color:#6b7280; cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:.3rem; }
-.btn-filter-clear:hover { background:#f43f5e; color:white; border-color:#f43f5e; }
-@keyframes fadeUp { from{opacity:0;transform:translateY(14px);} to{opacity:1;transform:none;} }
-.stat-card-mini { animation: fadeUp .45s ease backwards; }
-.stat-card-mini:nth-child(1) { animation-delay:.04s; }
-.stat-card-mini:nth-child(2) { animation-delay:.09s; }
-.stat-card-mini:nth-child(3) { animation-delay:.14s; }
-.stat-card-mini:nth-child(4) { animation-delay:.19s; }
-.data-card { animation: fadeUp .45s .22s ease backwards; }
+.btn-filter-apply { height:34px; padding:0 .9rem; background:linear-gradient(135deg,#cfa63b,#e0bf6b); border:none; border-radius:8px; font-size:.78rem; font-weight:700; color:#1a1d23; cursor:pointer; display:flex; align-items:center; gap:.3rem; }
+.btn-filter-apply:hover { box-shadow:0 3px 10px rgba(207,166,59,.4); }
+a.btn-filter-clear, a.btn-export { text-decoration:none; }
 </style>
+
+{{-- Modal de pago/abono reutilizado desde partial (estilo Cartera) --}}
+@include('partials.abono-modal', [
+    'modalId'    => 'modalAbonoFactura',
+    'submitUrl'  => '',
+    'entity'     => '',
+    'saldo'      => 0,
+    'titulo'     => 'Registrar Pago',
+    'entityLabel'=> 'Saldo pendiente',
+    'documento'  => 'factura',
+])
 
 @endsection
 
 @push('scripts')
 <script>
 var dtFacturas;
-
-$.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
-    if (settings.nTable.id !== 'example1') return true;
-    var desde  = $('#f_desde').val();
-    var hasta  = $('#f_hasta').val();
-    var estado = $('#f_estado').val().toLowerCase();
-
-    var rawFecha = data[2].replace(/[^0-9\/]/g, '').trim();
-    var partes   = rawFecha.split('/');
-    var fechaRow = partes.length === 3 ? new Date(partes[2], partes[1]-1, partes[0]) : null;
-
-    if (desde && fechaRow && fechaRow < new Date(desde)) return false;
-    if (hasta && fechaRow && fechaRow > new Date(hasta + 'T23:59:59')) return false;
-
-    if (estado) {
-        var txtEstado = data[4].toLowerCase();
-        if (estado === 'pagada'    && !txtEstado.includes('pagad'))    return false;
-        if (estado === 'pendiente' && !txtEstado.includes('pendiente')) return false;
-    }
-    return true;
-});
 
 $(document).ready(function () {
     $('[data-toggle="tooltip"]').tooltip();
@@ -272,20 +300,22 @@ $(document).ready(function () {
         $('#example1').DataTable().destroy();
     }
 
+    // DataTables solo pagina y ordena: los filtros y la búsqueda los hace el servidor
+    // (formulario de arriba), con la misma consulta que las exportaciones.
     dtFacturas = $('#example1').DataTable({
         responsive: false,
         lengthChange: true,
         autoWidth: false,
+        searching: false,
         pageLength: 25,
         order: [[0, 'desc']],
+        columnDefs: [{ targets: 'col-acciones', orderable: false }],
         language: {
             sLengthMenu: "Mostrar _MENU_ registros",
-            sSearch: "", sSearchPlaceholder: "Buscar...",
             sZeroRecords: "No se encontraron resultados",
-            sEmptyTable: "Sin datos disponibles",
+            sEmptyTable: $('#tabla-vacia').html(),
             sInfo: "_START_ – _END_ de _TOTAL_ registros",
             sInfoEmpty: "0 registros",
-            sInfoFiltered: "(filtrado de _MAX_)",
             sLoadingRecords: "Cargando...",
             oPaginate: {
                 sFirst: '<i class="fas fa-angle-double-left"></i>',
@@ -293,121 +323,73 @@ $(document).ready(function () {
                 sNext: '<i class="fas fa-angle-right"></i>',
                 sLast: '<i class="fas fa-angle-double-right"></i>'
             }
-        },
-        buttons: [
-            {
-                extend: 'excel',
-                text: 'Excel',
-                filename: 'Facturas_Kairos',
-                exportOptions: {
-                    columns: [0, 1, 2, 3, 4],
-                    format: { body: function(d, r, c, node) {
-                        var $i = $(node).find('input.toggle-class');
-                        if ($i.length) return $i.prop('checked') ? ($i.data('on') || 'Pagado') : ($i.data('off') || 'Pendiente');
-                        return $('<div>').html(d).text().trim();
-                    }}
-                }
-            },
-            {
-                extend: 'pdf',
-                title: '', messageTop: '', messageBottom: '',
-                filename: 'Facturas_Kairos',
-                orientation: 'landscape',
-                pageSize: 'A4',
-                exportOptions: {
-                    columns: [0, 1, 2, 3, 4],
-                    format: { body: function(d, r, c, node) {
-                        var $i = $(node).find('input.toggle-class');
-                        if ($i.length) return $i.prop('checked') ? ($i.data('on') || 'Pagado') : ($i.data('off') || 'Pendiente');
-                        return $('<div>').html(d).text().trim();
-                    }}
-                },
-                customize: function(doc) {
-                    doc.pageMargins = [30, 50, 30, 40];
-                    doc.content.unshift(
-                        {
-                            columns: [
-                                {
-                                    stack: [
-                                        kairosLogoBlock(),
-                                        { text: 'Sistema de Gestión Empresarial', fontSize: 7, color: '#9ca3af', margin: [0,3,0,0] }
-                                    ],
-                                    width: 90
-                                },
-                                {
-                                    stack: [
-                                        { text: 'KAIROS', fontSize: 18, bold: true, color: '#cfa63b', margin: [0,4,0,0] },
-                                        { text: 'Reporte de Facturas', fontSize: 11, bold: true, color: '#1a1d23', margin: [0,2,0,0] },
-                                        { text: new Date().toLocaleDateString('es-CO', {year:'numeric',month:'long',day:'numeric'}), fontSize: 8, color: '#9ca3af', margin: [0,2,0,0] }
-                                    ]
-                                },
-                                { text: '', width: 90 }
-                            ],
-                            margin: [0, 0, 0, 6]
-                        },
-                        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 762, y2: 0, lineWidth: 2, lineColor: '#cfa63b' }], margin: [0, 0, 0, 10] }
-                    );
-                    var tbl = doc.content.find(function(c) { return c.table; });
-                    tbl.table.widths = [30, '*', 65, 80, 55];
-                    var body = tbl.table.body;
-                    body[0] = body[0].map(function(c) {
-                        return { text: typeof c === 'object' ? c.text : c, fillColor: '#1a1d23', color: '#e0bf6b', bold: true, fontSize: 8, alignment: 'center' };
-                    });
-                    for (var i = 1; i < body.length; i++) {
-                        var fill = i % 2 === 0 ? '#f3f4f6' : null;
-                        body[i] = body[i].map(function(c) {
-                            return { text: typeof c === 'object' ? c.text : c, fontSize: 8, color: '#374151', fillColor: fill };
-                        });
-                    }
-                    tbl.layout = {
-                        hLineWidth: function(i) { return i <= 1 ? 1.5 : 0.5; },
-                        vLineWidth: function() { return 0; },
-                        hLineColor: function(i) { return i <= 1 ? '#cfa63b' : '#e5e7eb'; },
-                        paddingLeft: function() { return 5; }, paddingRight: function() { return 5; },
-                        paddingTop: function() { return 4; }, paddingBottom: function() { return 4; }
-                    };
-                    doc.footer = function(page, pages) {
-                        return { columns: [
-                            { text: 'Kairos · República de Colombia · Valores en COP', fontSize: 7, color: '#9ca3af', margin: [30,8] },
-                            { text: 'Página ' + page + ' de ' + pages, fontSize: 7, color: '#9ca3af', alignment: 'right', margin: [0,8,30,0] }
-                        ]};
-                    };
-                }
-            }
-        ],
-        drawCallback: function () {
-            $('#example1 .toggle-class').each(function () {
-                if (!$(this).data('bs.toggle')) { $(this).bootstrapToggle(); }
-            });
         }
     });
 
-    $('#f_desde, #f_hasta, #f_estado').on('change input', function() { dtFacturas.draw(); });
-    $('#f_clear').on('click', function() {
-        $('#f_desde, #f_hasta').val('');
-        $('#f_estado').val('');
-        dtFacturas.draw();
+    var $form = $('#form-filtros');
+
+    function fechasValidas() {
+        var desde = $('#f_desde').val(), hasta = $('#f_hasta').val();
+        if (desde && hasta && desde > hasta) {
+            Swal.fire({ icon: 'warning', title: 'Rango de fechas inválido', text: 'La fecha "Desde" no puede ser mayor que la fecha "Hasta".' });
+            return false;
+        }
+        return true;
+    }
+
+    $form.on('submit', function (e) {
+        if (!fechasValidas()) { e.preventDefault(); return; }
+        // No manda parámetros vacíos: la URL queda limpia (?desde=...&estado=...).
+        $form.find('input, select').each(function () { if (!this.value) this.disabled = true; });
+    });
+    // Al volver con "Atrás" el navegador restaura la página: se reactivan los campos.
+    $(window).on('pageshow', function () { $form.find(':disabled').prop('disabled', false); });
+
+    // Fechas y estado filtran al cambiar; la búsqueda con Enter o el botón Filtrar.
+    $('#f_desde, #f_hasta, #f_estado').on('change', function () {
+        if (fechasValidas()) $form.trigger('submit');
+    });
+
+    // Imprimir facturas: máximo por impresión (el servidor también lo valida).
+    $('#btn-imprimir-facturas').on('click', function (e) {
+        var cantidad = parseInt(this.dataset.cantidad, 10), limite = parseInt(this.dataset.limite, 10);
+        if (cantidad === 0) {
+            e.preventDefault();
+            Swal.fire({ icon: 'info', title: 'Sin facturas', text: 'No hay facturas que cumplan el filtro para imprimir.' });
+        } else if (cantidad > limite) {
+            e.preventDefault();
+            Swal.fire({ icon: 'warning', title: 'Demasiadas facturas',
+                text: 'El filtro tiene ' + cantidad + ' facturas y el máximo para imprimir es ' + limite + '. Usa un rango de fechas más corto.' });
+        }
     });
 });
 
-function exportarExcel() { dtFacturas.button(0).trigger(); }
-function exportarPDF()   { dtFacturas.button(1).trigger(); }
-
-function confirmDelete(id) {
+function modalAnularFacturaAbrir(id, numero) {
     Swal.fire({
-        title: '¿Eliminar factura?',
-        text: 'Esta acción no se puede revertir.',
+        title: '¿Anular factura ' + numero + '?',
+        html:
+            '<p style="font-size:.88rem;color:#6b7280;margin:0 0 .6rem;">El stock vuelve al inventario y la cartera queda cerrada. La factura se conserva con su número como anulada. Esta acción es permanente.</p>' +
+            '<input id="swal-motivo" class="swal2-input" placeholder="Motivo de anulación (obligatorio)" style="width:100%">',
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#ef4444',
+        confirmButtonColor: '#dc2626',
         cancelButtonColor: '#6b7280',
-        confirmButtonText: 'Sí, eliminar',
-        cancelButtonText: 'Cancelar'
+        confirmButtonText: '<i class="fas fa-ban"></i> Anular',
+        cancelButtonText: 'Cancelar',
+        preConfirm: function() {
+            var v = document.getElementById('swal-motivo').value.trim();
+            if (v.length < 3) {
+                Swal.showValidationMessage('Debes indicar un motivo (mínimo 3 caracteres).');
+                return false;
+            }
+            document.getElementById('anular-motivo-' + id).value = v;
+        }
     }).then(result => {
         if (result.isConfirmed) {
-            document.getElementById('delete-form-' + id).submit();
+            document.getElementById('anular-form-' + id).submit();
         }
     });
 }
+
 </script>
 @endpush

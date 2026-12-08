@@ -12,7 +12,7 @@
                 <div class="row align-items-center">
                     <div class="col-md-8">
                         <h1 class="page-title">
-                            <i class="fas fa-cube"></i>
+                            <i class="fas fa-boxes"></i>
                             Detalles del Producto
                         </h1>
                         <p class="page-subtitle">

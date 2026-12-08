@@ -118,6 +118,7 @@
                                                    class="form-control form-control-modern"
                                                    id="cantidad"
                                                    min="1"
+                                                   step="1"
                                                    value="1">
                                         </div>
                                     </div>
@@ -186,13 +187,14 @@
                                                 <th>Producto</th>
                                                 <th>Cantidad</th>
                                                 <th>Precio Unitario</th>
+                                                <th>Descuento <i class="fas fa-info-circle desc-help" data-toggle="tooltip" data-placement="top" title="Aplica sobre esta línea únicamente, antes de calcular la base gravable y el IVA"></i></th>
                                                 <th>Subtotal</th>
                                                 <th>Acción</th>
                                             </tr>
                                         </thead>
                                         <tbody id="detalles-body">
                                             <tr id="fila-vacia">
-                                                <td colspan="6" class="text-center py-4 empty-row">
+                                                <td colspan="7" class="text-center py-4 empty-row">
                                                     <i class="fas fa-shopping-basket"></i>
                                                     <p>No hay productos agregados</p>
                                                     <small>Seleccione un proveedor y agregue productos</small>
@@ -200,11 +202,45 @@
                                             </tr>
                                         </tbody>
                                         <tfoot>
-                                            <tr class="total-row">
+                                            <tr class="total-row total-row-descuento">
+<td colspan="4" class="text-right total-label">
+    <strong>Descuento General <i class="fas fa-info-circle desc-help" data-toggle="tooltip" data-placement="top" title="Aplica sobre el total de todas las líneas (no por línea)"></i></strong>
+    <small>Se reparte proporcionalmente entre las líneas</small>
+</td>
+                                                <td colspan="3">
+                                                    <div class="descuento-general-controls">
+                                                        <select id="descuento-general-tipo" class="form-control form-control-sm desc-celda">
+                                                            <option value="">Sin descuento</option>
+                                                            <option value="porcentaje">Porcentaje (%)</option>
+                                                            <option value="fijo">Fijo ($)</option>
+                                                        </select>
+                                                        <input type="number" id="descuento-general-valor"
+                                                               class="form-control form-control-sm desc-celda"
+                                                               min="0" step="0.01" placeholder="0.00">
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                            <tr class="total-row total-row-breakdown">
+                                                <td colspan="4" class="text-right total-label">Subtotal Bruto</td>
+                                                <td colspan="3" class="total-val"><span id="sn-subtotal-bruto">0,00</span></td>
+                                            </tr>
+                                            <tr class="total-row total-row-breakdown">
+                                                <td colspan="4" class="text-right total-label">Descuento aplicado</td>
+                                                <td colspan="3" class="total-val total-val-neg"><span id="sn-descuento">0,00</span></td>
+                                            </tr>
+                                            <tr class="total-row total-row-breakdown">
+                                                <td colspan="4" class="text-right total-label">Base Gravable</td>
+                                                <td colspan="3" class="total-val"><span id="sn-base">0,00</span></td>
+                                            </tr>
+                                            <tr class="total-row total-row-breakdown">
+                                                <td colspan="4" class="text-right total-label">IVA (19%)</td>
+                                                <td colspan="3" class="total-val"><span id="sn-iva">0,00</span></td>
+                                            </tr>
+                                            <tr class="total-row total-row-final">
                                                 <td colspan="4" class="text-right">
                                                     <strong>TOTAL COMPRA:</strong>
                                                 </td>
-                                                <td colspan="2">
+                                                <td colspan="3">
                                                     <span class="total-badge">
                                                         $<span id="total-general">0,00</span>
                                                     </span>
@@ -213,6 +249,49 @@
                                         </tfoot>
                                     </table>
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Modalidad de Pago --}}
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="form-card">
+                            <div class="form-card-header">
+                                <h4 class="form-card-title">
+                                    <i class="fas fa-cash-register"></i>
+                                    Modalidad de Pago
+                                </h4>
+                            </div>
+                            <div class="form-card-body">
+                                <input type="hidden" name="modalidad_pago" id="modalidad_pago" value="credito">
+                                <div class="modalidad-toggle">
+                                    <button type="button" class="modalidad-btn modalidad-credito active" id="opt-credito"
+                                            onclick="seleccionarModalidad('credito')">
+                                        <span class="modalidad-icon"><i class="fas fa-clock"></i></span>
+                                        <span class="modalidad-info">
+                                            <span class="modalidad-nombre">
+                                                A crédito <span class="modalidad-check"><i class="fas fa-check"></i></span>
+                                            </span>
+                                            <span class="modalidad-desc">Se registra pendiente de pago; se abona posteriormente.</span>
+                                        </span>
+                                    </button>
+                                    <button type="button" class="modalidad-btn modalidad-contado" id="opt-contado"
+                                            onclick="seleccionarModalidad('contado')">
+                                        <span class="modalidad-icon"><i class="fas fa-money-bill-wave"></i></span>
+                                        <span class="modalidad-info">
+                                            <span class="modalidad-nombre">
+                                                Contado <span class="modalidad-check"><i class="fas fa-check"></i></span>
+                                            </span>
+                                            <span class="modalidad-desc">Deja la compra pagada de inmediato (saldo pendiente $0).</span>
+                                        </span>
+                                    </button>
+                                </div>
+                                <small class="modalidad-hint">
+                                    <i class="fas fa-info-circle"></i>
+                                    Seleccione cómo se administrará el pago de esta compra.
+                                </small>
                             </div>
                         </div>
                     </div>
@@ -277,6 +356,11 @@
                         <input type="number" id="np-stock-min" class="np-input" min="0" value="0" placeholder="0">
                     </div>
                 </div>
+                <div class="np-field">
+                    <label class="np-label">Cantidad a ingresar (stock inicial) <span style="color:#e74c3c">*</span></label>
+                    <input type="number" id="np-cantidad" class="np-input" min="1" value="1" placeholder="0">
+                    <small class="np-hint">Se guardará como stock inicial del producto y quedará registrada en el detalle de esta compra.</small>
+                </div>
             </div>
             <div class="np-modal-footer">
                 <button type="button" class="np-btn-cancel" data-dismiss="modal">Cancelar</button>
@@ -298,10 +382,11 @@
 }
 
 .form-card-header {
-    background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+    background: #1a1d23;
     padding: 1.25rem 1.5rem;
+    border-bottom: 2px solid #cfa63b;
 }
-.form-card-title { color: white; font-size: 1.2rem; font-weight: 700; margin: 0; }
+.form-card-title { color: white; font-size: 1.2rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: .1rem; }
 .form-card-title i { color: #cfa63b; margin-right: 0.5rem; }
 .form-card-body { padding: 2rem 1.5rem; }
 .form-card-body.p-0 { padding: 0; }
@@ -381,35 +466,48 @@ select.form-control-modern { cursor: pointer; }
     transform: translateY(-2px);
     box-shadow: 0 6px 20px rgba(207,166,59,0.4);
 }
+.btn-agregar-modern.btn-editar-mode {
+    background: #1a1d23;
+    box-shadow: 0 4px 15px rgba(26,29,35,0.3);
+}
+.btn-agregar-modern.btn-editar-mode:hover {
+    box-shadow: 0 6px 20px rgba(26,29,35,0.4);
+}
 
 .table-compra { width: 100%; border-collapse: collapse; }
-.table-compra thead tr { background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%); }
+.table-compra thead tr { background: #1a1d23; }
 .table-compra thead th {
     padding: 0.9rem 1rem;
-    color: white;
-    font-size: 0.8rem;
-    font-weight: 600;
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.6px;
     border: none;
     text-align: center;
 }
 .table-compra thead th:nth-child(2) { text-align: left; }
+.table-compra thead th:nth-child(3),
+.table-compra thead th:nth-child(4),
+.table-compra thead th:nth-child(6) { text-align: right; }
 
 .table-compra tbody tr:nth-child(odd)  { background: #fff; }
-.table-compra tbody tr:nth-child(even) { background: #fafafa; }
+.table-compra tbody tr:nth-child(even) { background: #f9fafb; }
 .table-compra tbody tr { transition: background 0.2s; }
-.table-compra tbody tr:hover { background: #fff8e7; }
+.table-compra tbody tr:hover { background: #fdf6e3; }
 
 .table-compra tbody td {
-    padding: 0.8rem 1rem;
+    padding: 0.85rem 1rem;
     font-size: 0.9rem;
-    color: #333;
-    border-bottom: 1px solid #f0f0f0;
+    color: #334155;
+    border-bottom: 1px solid #eef1f5;
     vertical-align: middle;
     text-align: center;
 }
-.table-compra tbody td:nth-child(2) { text-align: left; font-weight: 600; color: #111; }
+.table-compra tbody td:nth-child(2) { text-align: left; font-weight: 600; color: #0f172a; }
+.table-compra tbody td:nth-child(3),
+.table-compra tbody td:nth-child(4),
+.table-compra tbody td:nth-child(6) { text-align: right; font-variant-numeric: tabular-nums; }
 
 .empty-row { color: #aaa; }
 .empty-row i { font-size: 2.5rem; display: block; margin-bottom: 0.5rem; color: #dee2e6; }
@@ -419,44 +517,28 @@ select.form-control-modern { cursor: pointer; }
 .row-num {
     display: inline-block;
     width: 24px; height: 24px;
-    background: #2c3e50;
-    color: #cfa63b;
+    background: #eef2f7;
+    color: #475569;
+    border: 1px solid #dbe2ea;
     border-radius: 50%;
-    line-height: 24px;
+    line-height: 22px;
     text-align: center;
     font-size: 0.75rem;
     font-weight: 700;
 }
 
-.btn-eliminar-fila {
-    background: #e74c3c;
-    border: none;
-    color: white;
-    width: 28px; height: 28px;
-    border-radius: 5px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.2s;
-    font-size: 0.7rem;
-}
-.btn-eliminar-fila:hover {
-    background: #c0392b;
-    transform: translateY(-2px);
-    box-shadow: 0 3px 8px rgba(231,76,60,0.3);
-}
-
-.total-row { background: #f8f9fa !important; }
-.total-row td { padding: 1rem; border-top: 2px solid #e0d5b8 !important; font-size: 1rem; }
+.total-row { background: #f8fafc !important; }
+.total-row td { padding: 0.85rem 1rem; border-top: 1px solid #e9edf2 !important; font-size: 0.95rem; }
 .total-badge {
-    background: linear-gradient(135deg, #2c3e50, #34495e);
-    color: white;
-    padding: 0.5rem 1.2rem;
-    border-radius: 8px;
-    font-size: 1.1rem;
+    background: linear-gradient(135deg, #1a1d23 0%, #1f2b36 100%);
+    color: #fff;
+    padding: 0.7rem 1.6rem;
+    border-radius: 10px;
+    font-size: 1.35rem;
     font-weight: 800;
     display: inline-block;
+    letter-spacing: 0.5px;
+    box-shadow: 0 6px 18px rgba(31,43,54,0.25);
 }
 .total-badge #total-general { color: #cfa63b; }
 
@@ -512,6 +594,60 @@ select.form-control-modern { cursor: pointer; }
     text-decoration: none;
 }
 
+/* ── Modalidad de pago (contado / crédito) ── */
+.modalidad-toggle { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+.modalidad-btn {
+    position: relative;
+    display:flex; align-items:center; gap:.85rem;
+    padding:1.15rem 1.25rem;
+    border-radius:12px;
+    border:2px solid #e9ecef;
+    background:white;
+    cursor:pointer;
+    transition:all .25s ease;
+    text-align:left;
+}
+.modalidad-icon {
+    width:46px; height:46px; flex-shrink:0;
+    border-radius:12px;
+    background:#f1f5f9; border:1.5px solid #e2e8f0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.3rem; color:#64748b;
+    transition:all .25s ease;
+}
+.modalidad-info { display:flex; flex-direction:column; min-width:0; }
+.modalidad-nombre { font-size:1.02rem; font-weight:800; color:#111827; display:flex; align-items:center; gap:.4rem; transition:color .25s ease; }
+.modalidad-desc { font-size:.78rem; color:#6b7280; margin-top:.15rem; line-height:1.35; }
+.modalidad-check { opacity:0; transform:scale(.5); transition:all .25s ease; color:#cfa63b; font-size:.85rem; }
+.modalidad-btn:not(.active):hover {
+    border-color:#cfa63b; background:#fffdf5;
+    transform:translateY(-1px); box-shadow:0 6px 16px rgba(207,166,59,.12);
+}
+.modalidad-btn:not(.active):hover .modalidad-icon { border-color:#e6c66f; color:#b8942e; background:#fff8e7; }
+.modalidad-btn.active {
+    border-color:#1a1d23; background:#1a1d23;
+    box-shadow:0 8px 20px rgba(26,29,35,.22);
+}
+.modalidad-btn.active .modalidad-icon { background:rgba(207,166,59,.15); border-color:rgba(207,166,59,.45); color:#cfa63b; }
+.modalidad-btn.active .modalidad-nombre { color:#fff; }
+.modalidad-btn.active .modalidad-desc { color:rgba(255,255,255,.56); }
+.modalidad-btn.active .modalidad-check { opacity:1; transform:scale(1); }
+.modalidad-hint { display:flex; align-items:center; gap:.45rem; margin-top:.9rem; font-size:.76rem; color:#9ca3af; }
+.modalidad-hint i { color:#cfa63b; }
+
+/* ── Ayuda de columnas (tooltips) ── */
+.desc-help { cursor:help; color:#94a3b8; font-size:.75rem; vertical-align:middle; margin-left:.1rem; }
+.desc-help:hover { color:#cfa63b; }
+.table-compra thead .desc-help { color:#cfa63b; }
+
+/* ── Fila en edición resaltada ── */
+.fila-editando {
+    background:#fdf6e9 !important;
+    box-shadow:inset 3px 0 0 #cfa63b;
+}
+.fila-editando td { border-color:#f0d9a8 !important; }
+.table-compra tbody tr.fila-editando:hover { background:#fdf6e9 !important; }
+
 @media (max-width: 768px) {
     .page-header-card { padding: 1.5rem; }
     .page-title { font-size: 1.4rem; }
@@ -520,6 +656,7 @@ select.form-control-modern { cursor: pointer; }
     .action-buttons-container { flex-direction: column; }
     .btn-save-modern, .btn-cancel-modern { width: 100%; justify-content: center; }
     .btn-agregar-modern { margin-top: 0.5rem; }
+    .modalidad-toggle { grid-template-columns: 1fr; }
 }
 
 /* ── Botón nuevo producto ── */
@@ -531,6 +668,108 @@ select.form-control-modern { cursor: pointer; }
 }
 .btn-nuevo-producto:hover:not(:disabled) { background: #cfa63b; color: white; border-color: #cfa63b; }
 .btn-nuevo-producto:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ── Botón Editar línea ── */
+.btn-row-accion {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border: none;
+    color: #fff;
+    border-radius: 7px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.42rem 0.85rem;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    margin: 0 0.15rem;
+    min-height: 34px;
+    line-height: 1;
+    white-space: nowrap;
+}
+.btn-row-accion i { font-size: 0.9rem; }
+.btn-editar-fila { background: #1a1d23; }
+.btn-editar-fila:hover { background: #1f2b36; transform: translateY(-1px); box-shadow: 0 3px 8px rgba(26,29,35,.3); }
+.btn-eliminar-fila { background: #e0402f; width: auto; height: auto; }
+.btn-eliminar-fila:hover { background: #c0392b; transform: translateY(-1px); box-shadow: 0 3px 8px rgba(231,76,60,.3); }
+.table-compra tbody td:nth-child(7) { white-space: nowrap; }
+
+/* ── Descuento por línea ── */
+.desc-celda {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+}
+.desc-linea-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    justify-content: center;
+}
+.desc-linea-controls select {
+    width: 110px;
+    min-height: 34px;
+    padding: 0.3rem 0.5rem;
+    border: 2px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    color: #2c3e50;
+}
+.desc-linea-controls input {
+    width: 90px;
+    min-height: 34px;
+    padding: 0.3rem 0.5rem;
+    border: 2px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    color: #2c3e50;
+}
+.desc-linea-controls select:focus,
+.desc-linea-controls input:focus {
+    border-color: #cfa63b;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(207,166,59,0.12);
+}
+.desc-porcentaje-sufijo { font-size: 0.8rem; color: #6c757d; font-weight: 600; }
+
+/* ── Descuento general + resumen ── */
+.total-row-descuento {
+    background: #fdf6e9 !important;
+    border-top: 2px solid #f0d9a8 !important;
+}
+.total-row-descuento > td { padding: 1rem !important; }
+.total-label { font-size: 0.9rem; color: #1e293b; font-weight: 600; }
+.total-label small { display: block; font-size: 0.72rem; color: #94a3b8; font-weight: 400; margin-top: 0.1rem; }
+.descuento-general-controls { display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end; }
+.descuento-general-controls .desc-celda { min-height: 38px; }
+.descuento-general-controls select { width: 170px; }
+.descuento-general-controls input { width: 130px; text-align: right; }
+
+.total-row-breakdown { background: #fff !important; }
+.total-row-breakdown > td { padding: 0.6rem 1.2rem !important; border-top: 0 !important; }
+.total-row-breakdown .total-label { color: #64748b; font-size: 0.85rem; font-weight: 600; }
+.total-row-breakdown .total-val {
+    font-weight: 700;
+    color: #0f172a;
+    text-align: right;
+    font-size: 0.98rem;
+    font-variant-numeric: tabular-nums;
+}
+.total-val-neg { color: #b91c1c !important; }
+
+.total-row-final {
+    background: #f1f5f9 !important;
+}
+.total-row-final > td { padding: 1.2rem 1.2rem !important; border-top: 2px solid #cbd5e1 !important; }
+.total-row-final .total-label {
+    font-size: 1.05rem;
+    color: #1e293b;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
 
 /* ── Modal nuevo producto ── */
 .np-modal-content { border: none; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 64px rgba(0,0,0,.2); }
@@ -547,6 +786,7 @@ select.form-control-modern { cursor: pointer; }
 .np-label { font-size: .72rem; font-weight: 700; color: #374151; text-transform: uppercase; letter-spacing: .5px; display: block; margin-bottom: .3rem; }
 .np-input { width: 100%; padding: .6rem .9rem; border: 2px solid #e9ecef; border-radius: 8px; font-size: .88rem; color: #111827; outline: none; transition: border-color .2s; }
 .np-input:focus { border-color: #cfa63b; box-shadow: 0 0 0 3px rgba(207,166,59,.1); }
+.np-hint { display: block; font-size: .72rem; color: #9ca3af; margin-top: .3rem; }
 .np-input-wrap { position: relative; }
 .np-prefix { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: #6b7280; font-weight: 700; font-size: .88rem; pointer-events: none; }
 .np-with-prefix { padding-left: 1.8rem; }
@@ -560,27 +800,19 @@ select.form-control-modern { cursor: pointer; }
 @endsection
 
 @push('scripts')
-<script src="{{ asset('backend/dist/js/compra.js') }}"></script>
-
-@if(session('success'))
+<script src="{{ asset('backend/dist/js/compra.js') }}?v={{ filemtime(public_path('backend/dist/js/compra.js')) }}"></script>
 <script>
-    Swal.fire({
-        icon: 'success',
-        title: '¡Compra Registrada!',
-        text: '{{ session('success') }}',
-        showConfirmButton: false,
-        timer: 3000
-    });
+$(function () {
+    $('[data-toggle="tooltip"]').tooltip({ trigger: 'hover focus' });
+});
+function seleccionarModalidad(valor) {
+    document.getElementById('modalidad_pago').value = valor;
+    var optCredito = document.getElementById('opt-credito');
+    var optContado = document.getElementById('opt-contado');
+    if (optCredito) optCredito.classList.toggle('active', valor === 'credito');
+    if (optContado) optContado.classList.toggle('active', valor === 'contado');
+}
 </script>
-@endif
 
-@if(session('error'))
-<script>
-    Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: '{{ session('error') }}',
-    });
-</script>
-@endif
+{{-- Los mensajes success/error los muestra layouts.partial.msg (incluido arriba). --}}
 @endpush

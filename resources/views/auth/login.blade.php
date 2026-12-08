@@ -2,6 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v={{ filemtime(public_path('favicon.ico')) }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Iniciar sesión — {{ config('app.name', 'Kairos') }}</title>
@@ -12,7 +13,7 @@
     <div class="auth-container">
 
         <div class="auth-logo">
-            <img src="{{ asset('img/kairosimg.jpeg') }}" alt="Logo Kairos">
+            <img src="{{ asset('img/logo-kairos-web.jpg') }}" alt="Logo Kairos">
         </div>
 
         <div class="auth-card">
@@ -43,8 +44,12 @@
                         <i class="fas fa-lock"></i>
                         <input id="password" type="password" name="password"
                             placeholder="Tu contraseña"
-                            class="{{ $errors->has('password') ? 'is-invalid' : '' }}"
+                            class="password-input {{ $errors->has('password') ? 'is-invalid' : '' }}"
                             required autocomplete="current-password">
+                        <button type="button" class="auth-password-toggle" id="toggle-password"
+                            aria-label="Mostrar contraseña" tabindex="-1">
+                            <i class="fas fa-eye"></i>
+                        </button>
                     </div>
                     @error('password')
                         <p class="auth-error">{{ $message }}</p>
@@ -69,7 +74,7 @@
                 @if (Route::has('password.request'))
                     <a href="{{ route('password.request') }}">¿Olvidaste tu contraseña?</a>
                 @endif
-                <p class="auth-muted">¿No tienes cuenta? <a href="{{ route('register') }}">Regístrate</a></p>
+                <p class="auth-muted">¿No tienes cuenta? Solicítala a un administrador.</p>
                 <a href="{{ url('/') }}">
                     <i class="fas fa-arrow-left" style="font-size:0.75rem;"></i>
                     Volver al inicio
@@ -78,5 +83,19 @@
         </div>
 
     </div>
+    <script>
+        (function () {
+            const btn = document.getElementById('toggle-password');
+            const input = document.getElementById('password');
+            if (!btn || !input) return;
+            btn.addEventListener('click', function () {
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                btn.querySelector('i').className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
+                btn.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+                input.focus();
+            });
+        })();
+    </script>
 </body>
 </html>

@@ -1,3 +1,10 @@
 .env
+.env.local
+.env.production
+.env.backup
 /vendor
 /node_modules
+/public/hot
+/public/storage
+.phpunit.result.cache
+.env.testing

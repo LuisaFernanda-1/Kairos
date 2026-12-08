@@ -10,7 +10,7 @@
     <div class="page-header-card">
         <div class="row align-items-center">
             <div class="col-md-6">
-                <h1 class="page-title"><i class="fas fa-hand-holding-usd"></i> Cartera de Proveedores</h1>
+                <h1 class="page-title"><i class="fas fa-money-check-alt"></i> Cartera de Proveedores</h1>
                 <p class="page-subtitle">Control de cuentas por pagar y abonos</p>
             </div>
             <div class="col-md-6">
@@ -55,7 +55,7 @@
             </div>
         </div>
         <div class="col-lg-3 col-md-6 mb-3">
-            <div class="stat-card-mini stat-card-orange">
+            <div class="stat-card-mini stat-card-green">
                 <div class="stat-mini-icon"><i class="fas fa-dollar-sign"></i></div>
                 <div class="stat-mini-content">
                     <h3>${{ number_format($cartera_proveedores->sum('saldo_pendiente'), 0, ',', '.') }}</h3>
@@ -92,6 +92,7 @@
                     <option value="pagado">Pagado</option>
                     <option value="parcial">Parcial</option>
                     <option value="pendiente">Pendiente</option>
+                    <option value="anulada">Anulada</option>
                 </select>
             </div>
             <div class="filter-group">
@@ -109,23 +110,22 @@
 
         <div class="data-card-body">
             <div class="table-responsive">
-                <table id="example1" class="table w-100">
+                <table id="example1" class="table w-100 tabla-cartera">
                     <thead>
                         <tr>
-                            <th style="width:5%">  <div class="th-content"><i class="fas fa-hashtag"></i><span>ID</span></div></th>
+                            <th style="width:8%">  <div class="th-content"><i class="fas fa-shopping-cart"></i><span>Compra</span></div></th>
                             <th style="width:20%"> <div class="th-content"><i class="fas fa-truck"></i><span>Proveedor</span></div></th>
-                            <th style="width:8%">  <div class="th-content"><i class="fas fa-shopping-basket"></i><span>Compra</span></div></th>
                             <th style="width:12%"> <div class="th-content"><i class="fas fa-dollar-sign"></i><span>Deuda Total</span></div></th>
                             <th style="width:11%"> <div class="th-content"><i class="fas fa-check-circle"></i><span>Abonado</span></div></th>
                             <th style="width:11%"> <div class="th-content"><i class="fas fa-exclamation-circle"></i><span>Saldo</span></div></th>
                             <th style="width:10%"> <div class="th-content"><i class="fas fa-tasks"></i><span>Progreso</span></div></th>
                             <th style="width:9%">  <div class="th-content"><i class="fas fa-toggle-on"></i><span>Estado</span></div></th>
                             <th style="width:10%"> <div class="th-content"><i class="fas fa-calendar-alt"></i><span>Vencimiento</span></div></th>
-                            <th style="width:10%"> <div class="th-content"><i class="fas fa-cogs"></i><span>Acciones</span></div></th>
+                            <th class="col-acciones" style="--acciones:2;"><div class="th-content"><i class="fas fa-cogs"></i><span>Acciones</span></div></th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($cartera_proveedores as $c)
+                        @foreach($cartera_proveedores as $c)
                         @php
                             $abonado    = $c->totalAbonado();
                             $porcentaje = $c->porcentajePagado();
@@ -133,30 +133,33 @@
                             $vencido    = $c->estaVencido();
                         @endphp
                         <tr class="{{ $vencido ? 'row-vencido' : '' }}">
-                            <td><span class="id-badge-prov">#{{ str_pad($c->id, 3, '0', STR_PAD_LEFT) }}</span></td>
+                            <td data-order="{{ $c->compra_id }}">
+                                <span class="id-badge">{{ \App\Models\Compra::formatearNumero($c->compra_id) }}</span>
+                                <small class="cartera-ref">Cartera #{{ str_pad($c->id, 3, '0', STR_PAD_LEFT) }}</small>
+                            </td>
                             <td>
                                 <div class="entity-cell">
-                                    <i class="fas fa-truck" style="color:#cfa63b;"></i>
+                                    <i class="fas fa-truck"></i>
                                     <span>{{ $c->compra->proveedor->nombre ?? 'N/A' }}</span>
                                 </div>
                             </td>
-                            <td><span class="compra-badge">#{{ $c->compra_id }}</span></td>
                             <td><strong>${{ number_format($c->monto_total, 0, ',', '.') }}</strong></td>
                             <td><span class="abonado-badge">${{ number_format($abonado, 0, ',', '.') }}</span></td>
-                            <td><span class="saldo-badge">${{ number_format($c->saldo_pendiente, 0, ',', '.') }}</span></td>
-                            <td style="min-width:130px;">
+                            <td data-order="{{ $c->saldo_pendiente }}"><span class="saldo-badge {{ $c->saldo_pendiente > 0 ? 'saldo-positivo' : 'saldo-cero' }}">${{ number_format($c->saldo_pendiente, 0, ',', '.') }}</span></td>
+                            <td style="min-width:80px;">
                                 <div class="progress-wrap">
                                     <div class="progress" style="height:8px;">
-                                        <div class="progress-bar bg-{{ $porcentaje >= 100 ? 'success' : ($porcentaje > 0 ? 'warning' : 'danger') }}"
+                                        <div class="progress-bar progress-{{ $porcentaje >= 100 ? 'pagado' : ($porcentaje > 0 ? 'parcial' : 'pendiente') }}"
                                              style="width:{{ $porcentaje }}%"></div>
                                     </div>
                                     <small>{{ $porcentaje }}%</small>
                                 </div>
                             </td>
                             <td>
-                                <span class="estado-pill estado-{{ strtolower($estado) }}">
+                                <span class="estado-mini estado-mini-{{ strtolower($estado) }}">
                                     @if($estado === 'Pagado') <i class="fas fa-check-circle"></i>
                                     @elseif($estado === 'Parcial') <i class="fas fa-adjust"></i>
+                                    @elseif($estado === 'Anulada') <i class="fas fa-ban"></i>
                                     @else <i class="fas fa-clock"></i>
                                     @endif
                                     {{ $estado }}
@@ -172,36 +175,37 @@
                                     <span class="text-muted">—</span>
                                 @endif
                             </td>
-                            <td>
+                            <td class="col-acciones">
+                                {{-- Orden fijo: Abonar, Ver. Si no hay saldo se reserva el espacio del botón Abonar. --}}
                                 <div class="btn-group-modern">
+                                    @if($c->saldo_pendiente > 0 && ! $c->anulada)
+                                    <button type="button"
+                                            class="btn-mini btn-abonar"
+                                            title="Registrar abono"
+                                            data-toggle="tooltip"
+                                            onclick="modalAbonoCarteraAbrir('{{ route('compras.pagar', $c->compra_id) }}', '{{ addslashes($c->compra->proveedor->nombre ?? 'Proveedor') }}', {{ $c->saldo_pendiente }}, '{{ $c->compra?->fecha_compra ? \Carbon\Carbon::parse($c->compra->fecha_compra)->toDateString() : '' }}')">
+                                        <i class="fas fa-hand-holding-usd"></i>
+                                    </button>
+                                    @else
+                                    <span class="btn-mini btn-slot-vacio" aria-hidden="true"></span>
+                                    @endif
                                     <a href="{{ route('carteraProveedores.show', $c->id) }}"
                                        class="btn-mini btn-ver" title="Ver detalle" data-toggle="tooltip">
                                         <i class="fas fa-eye"></i>
                                     </a>
-                                    @if($c->saldo_pendiente > 0)
-                                    <button type="button"
-                                            class="btn-mini btn-abonar-modal"
-                                            title="Registrar abono"
-                                            data-toggle="tooltip"
-                                            onclick="abrirModalAbonoP('{{ route('carteraProveedores.abono', $c->id) }}', '{{ addslashes($c->compra->proveedor->nombre ?? 'Proveedor') }}', {{ $c->saldo_pendiente }})">
-                                        <i class="fas fa-hand-holding-usd"></i>
-                                    </button>
-                                    @endif
                                 </div>
                             </td>
                         </tr>
-                        @empty
-                        <tr>
-                            <td colspan="10" class="text-center py-5">
-                                <div class="empty-state">
-                                    <i class="fas fa-hand-holding-usd"></i>
-                                    <p>No hay registros en cartera</p>
-                                </div>
-                            </td>
-                        </tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
+                {{-- Mensaje de tabla vacía: lo muestra DataTables (una fila con colspan rompe DataTables). --}}
+                <div id="tabla-vacia" class="d-none">
+                    <div class="empty-state">
+                        <i class="fas fa-money-check-alt"></i>
+                        <p>No hay registros en cartera</p>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -216,115 +220,26 @@
 </div>
 </div>
 
-{{-- Modal: Registrar Abono Proveedor --}}
-<div class="modal fade" id="modalAbonoP" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content" style="border-radius:16px;overflow:hidden;border:none;box-shadow:0 20px 60px rgba(0,0,0,0.15);">
-            <div class="modal-header" style="background:linear-gradient(135deg,#667eea,#764ba2);border:none;padding:1.25rem 1.5rem;">
-                <h5 class="modal-title" style="color:white;font-weight:700;font-size:1rem;">
-                    <i class="fas fa-hand-holding-usd mr-2"></i> Registrar Abono a Proveedor
-                </h5>
-                <button type="button" class="close" data-dismiss="modal" style="color:white;opacity:1;font-size:1.3rem;">
-                    <span>&times;</span>
-                </button>
-            </div>
-            <form id="formAbonoP" method="POST" action="">
-                @csrf
-                <div class="modal-body" style="padding:1.5rem;">
-                    <div class="text-center mb-3 pb-3" style="border-bottom:1px solid #f0f0f0;">
-                        <small style="font-size:.75rem;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.5px;">Proveedor</small>
-                        <p id="modalAbonoPProveedor" style="font-weight:700;color:#2c3e50;font-size:1.05rem;margin:.25rem 0 0;"></p>
-                    </div>
-                    <div class="form-group mb-3">
-                        <label style="font-size:.78rem;font-weight:700;color:#495057;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:.4rem;">
-                            Monto a Abonar <span style="color:#e74c3c;">*</span>
-                        </label>
-                        <div class="input-group">
-                            <div class="input-group-prepend">
-                                <span class="input-group-text" style="background:#f8f9fa;font-weight:700;color:#495057;">$</span>
-                            </div>
-                            <input type="number" name="monto" id="modalAbonoPMonto"
-                                   class="form-control" step="0.01" min="0.01"
-                                   placeholder="0.00" required>
-                        </div>
-                        <small class="text-muted mt-1 d-block">
-                            Saldo pendiente: <strong id="modalAbonoPMax" style="color:#e74c3c;"></strong>
-                        </small>
-                    </div>
-                    <div class="form-group mb-3">
-                        <label style="font-size:.78rem;font-weight:700;color:#495057;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:.4rem;">
-                            Método de Pago <span style="color:#e74c3c;">*</span>
-                        </label>
-                        <select name="metodo_pago" class="form-control" required>
-                            <option value="">Seleccionar...</option>
-                            <option value="efectivo">Efectivo</option>
-                            <option value="transferencia">Transferencia</option>
-                            <option value="cheque">Cheque</option>
-                            <option value="tarjeta">Tarjeta</option>
-                        </select>
-                    </div>
-                    <div class="form-group mb-0">
-                        <label style="font-size:.78rem;font-weight:700;color:#495057;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:.4rem;">
-                            Observación <small style="font-weight:400;text-transform:none;letter-spacing:0;">(opcional)</small>
-                        </label>
-                        <textarea name="observacion" class="form-control" rows="2"
-                                  placeholder="Ej: Pago cuota enero..."></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer" style="border-top:1px solid #f0f0f0;padding:.9rem 1.5rem;">
-                    <button type="button" class="btn btn-secondary btn-sm px-3" data-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-sm px-4"
-                            style="background:linear-gradient(135deg,#667eea,#764ba2);color:white;font-weight:700;border:none;border-radius:8px;">
-                        <i class="fas fa-check-circle mr-1"></i> Confirmar Abono
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+{{-- Modal de abono compartido: mismo diseño y "Pagar todo" que en facturas y compras. --}}
+@include('partials.abono-modal', [
+    'modalId'     => 'modalAbonoCartera',
+    'titulo'      => 'Registrar Abono',
+    'entityLabel' => 'Saldo pendiente',
+    'documento'   => 'compra',
+])
 
-<style>
-.row-vencido { background:#fff5f5 !important; }
-.row-vencido:hover { background:#ffe8e8 !important; }
-.estado-pill { padding:0.3rem 0.75rem; border-radius:20px; font-size:0.75rem; font-weight:700; display:inline-flex; align-items:center; gap:0.3rem; }
-.estado-pagado { background:rgba(39,174,96,0.12); color:#27ae60; border:1px solid rgba(39,174,96,0.3); }
-.estado-parcial { background:rgba(243,156,18,0.12); color:#f39c12; border:1px solid rgba(243,156,18,0.3); }
-.estado-pendiente { background:rgba(231,76,60,0.12); color:#e74c3c; border:1px solid rgba(231,76,60,0.3); }
-.vencido-text { color:#e74c3c; font-size:0.8rem; font-weight:600; }
-.fecha-text { color:#6c757d; font-size:0.8rem; }
-.abonado-badge { background:rgba(39,174,96,0.12); color:#27ae60; padding:0.25rem 0.6rem; border-radius:5px; font-weight:700; font-size:0.8rem; }
-.saldo-badge { background:rgba(231,76,60,0.12); color:#e74c3c; padding:0.25rem 0.6rem; border-radius:5px; font-weight:700; font-size:0.8rem; }
-.id-badge-prov { background:#11998e; color:white; padding:0.25rem 0.6rem; border-radius:5px; font-weight:700; font-size:0.75rem; }
-.compra-badge { background:#e8f5e9; color:#2e7d32; padding:0.25rem 0.6rem; border-radius:5px; font-weight:600; font-size:0.75rem; }
-.entity-cell { display:flex; align-items:center; gap:0.5rem; }
-.entity-cell span { font-weight:600; color:#2c3e50; }
-.progress-wrap { display:flex; flex-direction:column; gap:0.2rem; }
-.progress-wrap small { font-size:0.7rem; color:#6c757d; }
-.filter-bar { display:flex; align-items:flex-end; flex-wrap:wrap; gap:.75rem; padding:.9rem 1.25rem; background:#f8fafc; border-bottom:1px solid #f3f4f6; }
-.filter-group { display:flex; flex-direction:column; gap:.25rem; }
-.filter-group label { font-size:.72rem; font-weight:700; color:#6b7280; text-transform:uppercase; letter-spacing:.5px; }
-.filter-group label i { color:#cfa63b; margin-right:.25rem; }
-.filter-input { height:34px; border:1.5px solid #e5e7eb; border-radius:8px; padding:0 .75rem; font-size:.82rem; color:#374151; background:white; transition:border-color .2s; outline:none; min-width:130px; }
-.filter-input:focus { border-color:#cfa63b; }
-.btn-filter-clear { height:34px; padding:0 .9rem; background:white; border:1.5px solid #e5e7eb; border-radius:8px; font-size:.78rem; font-weight:600; color:#6b7280; cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:.3rem; }
-.btn-filter-clear:hover { background:#f43f5e; color:white; border-color:#f43f5e; }
-@keyframes fadeUp { from{opacity:0;transform:translateY(14px);} to{opacity:1;transform:none;} }
-.stat-card-mini { animation: fadeUp .45s ease backwards; }
-.stat-card-mini:nth-child(1) { animation-delay:.04s; }
-.stat-card-mini:nth-child(2) { animation-delay:.09s; }
-.stat-card-mini:nth-child(3) { animation-delay:.14s; }
-.stat-card-mini:nth-child(4) { animation-delay:.19s; }
-.data-card { animation: fadeUp .45s .22s ease backwards; }
-.btn-abonar-modal { background:linear-gradient(135deg,#667eea,#764ba2); color:white; }
-.btn-abonar-modal:hover { opacity:.85; transform:translateY(-2px); box-shadow:0 4px 12px rgba(102,126,234,.35); color:white; }
-.th-content { display:flex; align-items:center; justify-content:center; gap:.3rem; }
-</style>
+@include('partials.cartera-estilos')
 
 @endsection
 
 @push('scripts')
 <script>
 var dtCarteraP;
+
+// En la exportación, la primera columna lleva solo el número del documento (sin el # de cartera).
+function exportarCelda(d, r, c, node) {
+    return c === 0 ? $(node).find('.id-badge').text().trim() : $('<div>').html(d).text().trim();
+}
 
 $.fn.dataTable.ext.search.push(function(settings, data) {
     if (settings.nTable.id !== 'example1') return true;
@@ -335,10 +250,10 @@ $.fn.dataTable.ext.search.push(function(settings, data) {
     var vHasta    = $('#cp_vence_hasta').val();
 
     if (proveedor && !data[1].toLowerCase().includes(proveedor)) return false;
-    if (estado && !data[7].toLowerCase().includes(estado)) return false;
+    if (estado && !data[6].toLowerCase().includes(estado)) return false;
 
     if (vDesde || vHasta) {
-        var rawV  = data[8].replace(/[^0-9\/]/g, '').trim();
+        var rawV  = data[7].replace(/[^0-9\/]/g, '').trim();
         var pV    = rawV.split('/');
         var fechaV = pV.length === 3 ? new Date(pV[2], pV[1] - 1, pV[0]) : null;
         if (vDesde && (!fechaV || fechaV < new Date(vDesde))) return false;
@@ -361,11 +276,12 @@ $(document).ready(function () {
         autoWidth: false,
         pageLength: 25,
         order: [[0, 'desc']],
+        columnDefs: [{ targets: 'col-acciones', orderable: false }],
         language: {
             sLengthMenu: "Mostrar _MENU_ registros",
             sSearch: "", sSearchPlaceholder: "Buscar...",
             sZeroRecords: "No se encontraron resultados",
-            sEmptyTable: "Sin datos disponibles",
+            sEmptyTable: $('#tabla-vacia').html(),
             sInfo: "_START_ – _END_ de _TOTAL_ registros",
             sInfoEmpty: "0 registros",
             sInfoFiltered: "(filtrado de _MAX_)",
@@ -382,7 +298,7 @@ $(document).ready(function () {
                 extend: 'excel',
                 text: 'Excel',
                 filename: 'CarteraProveedores_Kairos',
-                exportOptions: { columns: [0, 1, 2, 3, 4, 5, 7, 8] }
+                exportOptions: { columns: [0, 1, 2, 3, 4, 6, 7], format: { body: exportarCelda } }
             },
             {
                 extend: 'pdf',
@@ -390,7 +306,7 @@ $(document).ready(function () {
                 filename: 'CarteraProveedores_Kairos',
                 orientation: 'landscape',
                 pageSize: 'A4',
-                exportOptions: { columns: [0, 1, 2, 3, 4, 5, 7, 8] },
+                exportOptions: { columns: [0, 1, 2, 3, 4, 6, 7], format: { body: exportarCelda } },
                 customize: function(doc) {
                     doc.pageMargins = [30, 50, 30, 40];
                     doc.content.unshift(
@@ -417,7 +333,7 @@ $(document).ready(function () {
                         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 762, y2: 0, lineWidth: 2, lineColor: '#cfa63b' }], margin: [0, 0, 0, 10] }
                     );
                     var tbl = doc.content.find(function(c) { return c.table; });
-                    tbl.table.widths = [20, '*', 30, 65, 65, 65, 55, 60];
+                    tbl.table.widths = [30, '*', 65, 65, 65, 55, 60];
                     var body = tbl.table.body;
                     body[0] = body[0].map(function(c) {
                         return { text: typeof c === 'object' ? c.text : c, fillColor: '#1a1d23', color: '#e0bf6b', bold: true, fontSize: 8, alignment: 'center' };
@@ -443,12 +359,7 @@ $(document).ready(function () {
                     };
                 }
             }
-        ],
-        drawCallback: function () {
-            $('#example1 input[type=checkbox][data-toggle="toggle"]').each(function () {
-                if (!$(this).data('bs.toggle')) { $(this).bootstrapToggle(); }
-            });
-        }
+        ]
     });
 
     $('#cp_proveedor').on('input', function() { dtCarteraP.draw(); });
@@ -463,17 +374,6 @@ $(document).ready(function () {
 
 function exportarExcel() { dtCarteraP.button(0).trigger(); }
 function exportarPDF()   { dtCarteraP.button(1).trigger(); }
-
-function abrirModalAbonoP(url, proveedor, saldo) {
-    $('#formAbonoP').attr('action', url);
-    $('#modalAbonoPProveedor').text(proveedor);
-    var fmt = new Intl.NumberFormat('es-CO', {minimumFractionDigits:2, maximumFractionDigits:2}).format(saldo);
-    $('#modalAbonoPMax').text('$' + fmt);
-    $('#modalAbonoPMonto').attr('max', saldo).val('');
-    $('#formAbonoP select[name=metodo_pago]').val('');
-    $('#formAbonoP textarea[name=observacion]').val('');
-    $('#modalAbonoP').modal('show');
-}
 
 </script>
 @endpush

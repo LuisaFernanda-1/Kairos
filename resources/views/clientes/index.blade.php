@@ -85,11 +85,11 @@
                             <th style="width:18%;"><div class="th-content"><i class="fas fa-map-marker-alt"></i><span>Dirección</span></div></th>
                             <th style="width:15%;"><div class="th-content"><i class="fas fa-envelope"></i><span>Correo</span></div></th>
                             <th style="width:12%;"><div class="th-content"><i class="fas fa-toggle-on"></i><span>Estado</span></div></th>
-                            <th style="width:13%;"><div class="th-content"><i class="fas fa-cogs"></i><span>Acciones</span></div></th>
+                            <th class="col-acciones" style="--acciones:3;"><div class="th-content"><i class="fas fa-cogs"></i><span>Acciones</span></div></th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($clientes as $cliente)
+                        @foreach($clientes as $cliente)
                         <tr>
                             <td class="text-center">
                                 <span class="id-badge">{{ $cliente->id }}</span>
@@ -121,6 +121,7 @@
                             </td>
                             <td class="text-center">
                                 <input data-type="cliente"
+                                       data-url="{{ route('cambioestadocliente') }}"
                                        data-id="{{ $cliente->id }}"
                                        class="toggle-class"
                                        type="checkbox"
@@ -129,9 +130,10 @@
                                        data-on="Activo"
                                        data-off="Inactivo"
                                        data-size="xs"
-                                       {{ $cliente->estado ? 'checked' : '' }}>
+                                       {{ $cliente->estado ? 'checked' : '' }}
+                                       {{ auth()->user()->esAdmin() ? '' : 'disabled' }}>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center col-acciones">
                                 <div class="btn-group-modern">
                                     <a href="{{ route('clientes.show', $cliente) }}"
                                        class="btn-mini btn-ver"
@@ -145,6 +147,7 @@
                                        data-toggle="tooltip">
                                         <i class="fas fa-edit"></i>
                                     </a>
+                                    @if(auth()->user()->esAdmin())
                                     <button type="button"
                                             class="btn-mini btn-eliminar"
                                             title="Eliminar"
@@ -152,6 +155,9 @@
                                             onclick="confirmDelete({{ $cliente->id }})">
                                         <i class="fas fa-trash-alt"></i>
                                     </button>
+                                    @else
+                                    <span class="btn-mini btn-slot-vacio" aria-hidden="true"></span>
+                                    @endif
                                 </div>
                                 <form id="delete-form-{{ $cliente->id }}"
                                       action="{{ route('clientes.destroy', $cliente) }}"
@@ -162,19 +168,17 @@
                                 </form>
                             </td>
                         </tr>
-                        @empty
-                        <tr>
-                            <td colspan="8" class="text-center py-5">
-                                <div class="empty-state">
-                                    <i class="fas fa-user-slash"></i>
-                                    <p>No hay clientes registrados</p>
-                                    <small>Comienza agregando tu primer cliente</small>
-                                </div>
-                            </td>
-                        </tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
+                {{-- Mensaje de tabla vacía: lo muestra DataTables (una fila con colspan rompe DataTables). --}}
+                <div id="tabla-vacia" class="d-none">
+                    <div class="empty-state">
+                        <i class="fas fa-user-slash"></i>
+                        <p>No hay clientes registrados</p>
+                        <small>Comienza agregando tu primer cliente</small>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -226,11 +230,12 @@ $(document).ready(function () {
         autoWidth: false,
         pageLength: 25,
         order: [[0, 'asc']],
+        columnDefs: [{ targets: 'col-acciones', orderable: false }],
         language: {
             sLengthMenu: "Mostrar _MENU_ registros",
             sSearch: "", sSearchPlaceholder: "Buscar...",
             sZeroRecords: "No se encontraron resultados",
-            sEmptyTable: "Sin datos disponibles",
+            sEmptyTable: $('#tabla-vacia').html(),
             sInfo: "_START_ – _END_ de _TOTAL_ registros",
             sInfoEmpty: "0 registros",
             sInfoFiltered: "(filtrado de _MAX_)",

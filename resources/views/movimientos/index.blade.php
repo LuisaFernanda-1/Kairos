@@ -124,11 +124,15 @@
                                 <td>
                                     @if($mov->referencia_tipo === 'factura')
                                         <a href="{{ route('facturas.show', $mov->referencia_id) }}" class="ref-link ref-factura">
-                                            <i class="fas fa-file-invoice mr-1"></i>Factura #{{ $mov->referencia_id }}
+                                            <i class="fas fa-file-invoice mr-1"></i>Factura {{ \App\Models\Factura::formatearNumero($numerosFactura[$mov->referencia_id] ?? $mov->referencia_id) }}
+                                        </a>
+                                    @elseif($mov->referencia_tipo === 'anulacion_factura')
+                                        <a href="{{ route('facturas.show', $mov->referencia_id) }}" class="ref-link ref-factura">
+                                            <i class="fas fa-ban mr-1"></i>Anulación factura {{ \App\Models\Factura::formatearNumero($numerosFactura[$mov->referencia_id] ?? $mov->referencia_id) }}
                                         </a>
                                     @elseif($mov->referencia_tipo === 'compra')
                                         <a href="{{ route('compras.show', $mov->referencia_id) }}" class="ref-link ref-compra">
-                                            <i class="fas fa-shopping-cart mr-1"></i>Compra #{{ $mov->referencia_id }}
+                                            <i class="fas fa-shopping-cart mr-1"></i>Compra {{ \App\Models\Compra::formatearNumero($mov->referencia_id) }}
                                         </a>
                                     @else
                                         <span class="text-muted">{{ $mov->observaciones ?? '—' }}</span>

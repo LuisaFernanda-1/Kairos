@@ -16,9 +16,9 @@
     </li>
     <li class="nav-item d-none d-sm-inline-block">
       <div class="breadcrumb-nav">
-        <i class="fas fa-home breadcrumb-home"></i>
+        <a href="{{ route('home') }}" title="Inicio"><i class="fas fa-home breadcrumb-home"></i></a>
         <span class="breadcrumb-sep">/</span>
-        <span class="breadcrumb-current">Dashboard</span>
+        <span class="breadcrumb-current">@yield('title', 'Dashboard')</span>
       </div>
     </li>
   </ul>
@@ -98,7 +98,7 @@
           <span>Acciones Rápidas</span>
         </div>
         <a href="{{ route('clientes.create') }}" class="quick-action-item">
-          <div class="qa-icon" style="background: rgba(102,126,234,0.12); color: #667eea;">
+          <div class="qa-icon" style="background: rgba(99,102,241,0.12); color: #6366f1;">
             <i class="fas fa-user-plus"></i>
           </div>
           <div class="qa-text">
@@ -107,7 +107,7 @@
           </div>
         </a>
         <a href="{{ route('productos.create') }}" class="quick-action-item">
-          <div class="qa-icon" style="background: rgba(39,174,96,0.12); color: #27ae60;">
+          <div class="qa-icon" style="background: rgba(207,166,59,0.12); color: #cfa63b;">
             <i class="fas fa-box"></i>
           </div>
           <div class="qa-text">
@@ -116,7 +116,7 @@
           </div>
         </a>
         <a href="{{ route('facturas.create') }}" class="quick-action-item">
-          <div class="qa-icon" style="background: rgba(207,166,59,0.12); color: #cfa63b;">
+          <div class="qa-icon" style="background: rgba(139,92,246,0.12); color: #8b5cf6;">
             <i class="fas fa-file-invoice"></i>
           </div>
           <div class="qa-text">
@@ -125,7 +125,7 @@
           </div>
         </a>
         <a href="{{ route('compras.create') }}" class="quick-action-item">
-          <div class="qa-icon" style="background: rgba(79,172,254,0.12); color: #4facfe;">
+          <div class="qa-icon" style="background: rgba(244,63,94,0.12); color: #f43f5e;">
             <i class="fas fa-shopping-cart"></i>
           </div>
           <div class="qa-text">
@@ -241,22 +241,22 @@
         <!-- Resumen rápido -->
         <div class="actividad-resumen">
           <div class="resumen-item">
-            <span class="resumen-num" style="color:#667eea;">{{ $cliCount }}</span>
+            <span class="resumen-num" style="color:#6366f1;">{{ $cliCount }}</span>
             <span class="resumen-label">Clientes</span>
           </div>
           <div class="resumen-divider"></div>
           <div class="resumen-item">
-            <span class="resumen-num" style="color:#27ae60;">{{ $provCount }}</span>
+            <span class="resumen-num" style="color:#10b981;">{{ $provCount }}</span>
             <span class="resumen-label">Proveedores</span>
           </div>
           <div class="resumen-divider"></div>
           <div class="resumen-item">
-            <span class="resumen-num" style="color:#cfa63b;">{{ $factCount }}</span>
+            <span class="resumen-num" style="color:#8b5cf6;">{{ $factCount }}</span>
             <span class="resumen-label">Facturas</span>
           </div>
           <div class="resumen-divider"></div>
           <div class="resumen-item">
-            <span class="resumen-num" style="color:#4facfe;">{{ $prodCount }}</span>
+            <span class="resumen-num" style="color:#cfa63b;">{{ $prodCount }}</span>
             <span class="resumen-label">Productos</span>
           </div>
         </div>

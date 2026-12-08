@@ -12,11 +12,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('facturas', function (Blueprint $table) {
-        $table->unsignedBigInteger('vendedor_id')->nullable()->after('cliente_id');
-        $table->text('observaciones')->nullable()->after('estado');
+            $table->unsignedBigInteger('vendedor_id')->nullable()->after('cliente_id');
+            $table->text('observaciones')->nullable()->after('estado');
 
-        $table->foreign('vendedor_id')->references('id')->on('vendedores')->onDelete('set null');
-    });
+            $table->foreign('vendedor_id')->references('id')->on('vendedores')->onDelete('set null');
+        });
     }
 
     /**

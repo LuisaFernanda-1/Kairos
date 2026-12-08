@@ -11,9 +11,10 @@ body { font-family:'DejaVu Sans', sans-serif; font-size:10px; color:#1a1a1a; bac
 .stripe-dark  { height:3px; background:#1a1d23; }
 
 /* ── HEADER ── */
-.header { background:#1a1d23; padding:18px 36px; display:table; width:100%; border-bottom:3px solid #cfa63b; }
-.h-logo  { display:table-cell; width:22%; vertical-align:middle; }
-.h-logo img { max-height:60px; max-width:100%; }
+.header { background:#1a1d23; padding:16px 36px; display:table; width:100%; border-bottom:3px solid #cfa63b; }
+.h-logo  { display:table-cell; width:22%; vertical-align:middle; text-align:center; }
+.h-logo-frame { display:inline-block; border:2px solid #cfa63b; padding:7px; }
+.h-logo-frame img { width:58px; height:58px; display:block; }
 .h-empresa { display:table-cell; width:46%; vertical-align:middle; text-align:center; padding:0 14px; border-left:1px solid #2e3340; border-right:1px solid #2e3340; }
 .h-marca { font-size:22px; font-weight:900; color:#fff; letter-spacing:6px; text-transform:uppercase; line-height:1; }
 .h-marca span { color:#cfa63b; }
@@ -88,17 +89,6 @@ tbody td.money { font-weight:700; color:#111827; }
 .totales-table tr.total-final .t-label { color:#cfa63b; font-size:9px; font-weight:900; letter-spacing:1px; }
 .totales-table tr.total-final .t-val   { color:#fff; font-size:15px; font-weight:900; }
 
-/* ── REF ELECTRÓNICA ── */
-.electronic-bar { background:#f0fdf4; border:1px solid #bbf7d0; margin:0 36px 12px; padding:9px 14px; display:table; width:calc(100% - 72px); }
-.elec-left  { display:table-cell; width:78%; vertical-align:middle; }
-.elec-right { display:table-cell; width:22%; vertical-align:middle; text-align:right; }
-.elec-title { font-size:7px; font-weight:900; text-transform:uppercase; letter-spacing:1.5px; color:#15803d; margin-bottom:3px; }
-.elec-cufe  { font-size:8px; color:#166534; font-weight:600; word-break:break-all; }
-.elec-fecha { font-size:7.5px; color:#6b7280; margin-top:3px; }
-.qr-box { width:52px; height:52px; background:#fff; border:1px solid #86efac; display:inline-block; text-align:center; vertical-align:middle; padding:4px; }
-.qr-inner { width:100%; height:100%; background: repeating-linear-gradient(0deg,#15803d,#15803d 2px,#fff 2px,#fff 4px); opacity:0.2; }
-.elec-badge { font-size:6.5px; color:#15803d; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin-top:3px; display:block; }
-
 /* ── FIRMAS ── */
 .firmas-section { display:table; width:100%; padding:4px 70px 16px; border-top:1px solid #f3f4f6; }
 .firma-cell   { display:table-cell; width:45%; text-align:center; }
@@ -121,22 +111,30 @@ tbody td.money { font-weight:700; color:#111827; }
 </head>
 <body>
 
+@php
+    $fechaCompra      = \Carbon\Carbon::parse($compra->fecha_compra);
+    $esContado        = (bool) $compra->estado;
+    $fechaVencimiento = $esContado ? $fechaCompra->copy() : $fechaCompra->copy()->addDays(30);
+@endphp
+
 <div class="stripe-gold"></div>
 
 {{-- HEADER --}}
 <div class="header">
     <div class="h-logo">
-        <img src="{{ public_path('img/kairosimg.jpeg') }}" alt="Kairos">
+        <div class="h-logo-frame">
+            <img src="{{ public_path('img/logo-kairos-pdf.jpg') }}" alt="Kairos">
+        </div>
     </div>
     <div class="h-empresa">
         <div class="h-marca">KAI<span>ROS</span></div>
         <div class="h-subtitulo">Performance &amp; Nutrition</div>
         <div class="h-datos">
-            <strong>NIT:</strong> En trámite &nbsp;|&nbsp;
-            <strong>Régimen:</strong> Simplificado<br>
-            <strong>Dir:</strong> Ocaña, Norte de Santander &nbsp;|&nbsp;
-            <strong>Tel:</strong> —<br>
-            <strong>Email:</strong> kairos@gmail.com
+            <strong>NIT:</strong> {{ config('kairos.nit') }} &nbsp;|&nbsp;
+            <strong>Régimen:</strong> {{ config('kairos.regimen') }}<br>
+            <strong>Dir:</strong> {{ config('kairos.direccion') }} &nbsp;|&nbsp;
+            <strong>Tel:</strong> {{ config('kairos.telefono') }}<br>
+            <strong>Email:</strong> {{ config('kairos.email') }}
         </div>
     </div>
     <div class="h-doc">
@@ -165,7 +163,7 @@ tbody td.money { font-weight:700; color:#111827; }
 {{-- INFO PROVEEDOR + DETALLES --}}
 <div class="info-section">
     <div class="info-left">
-        <div class="info-title">&#128665; Datos del Proveedor</div>
+        <div class="info-title">Datos del Proveedor</div>
         <div class="info-row">
             <span class="info-key">Señores</span>
             <span class="info-val">{{ $compra->proveedor->nombre ?? 'N/A' }}</span>
@@ -188,7 +186,7 @@ tbody td.money { font-weight:700; color:#111827; }
         </div>
     </div>
     <div class="info-right">
-        <div class="info-title">&#128203; Detalles del Documento</div>
+        <div class="info-title">Detalles del Documento</div>
         <div class="info-row">
             <span class="info-key">N° Orden</span>
             <span class="info-val" style="color:#cfa63b; font-weight:900;">OC-{{ str_pad($compra->id, 6, '0', STR_PAD_LEFT) }}</span>
@@ -199,9 +197,7 @@ tbody td.money { font-weight:700; color:#111827; }
         </div>
         <div class="info-row">
             <span class="info-key">Vencimiento</span>
-            <span class="info-val">
-                {{ $compra->estado ? 'Contado — Inmediato' : \Carbon\Carbon::parse($compra->fecha_compra)->addDays(30)->format('d/m/Y') }}
-            </span>
+            <span class="info-val">{{ $fechaVencimiento->format('d/m/Y') }} @if($esContado)<span style="color:#9ca3af; font-weight:400; font-size:8px;"> · Pago de contado</span>@endif</span>
         </div>
         <div class="info-row">
             <span class="info-key">Generado</span>
@@ -220,7 +216,7 @@ tbody td.money { font-weight:700; color:#111827; }
 <div class="cond-bar">
     <div class="cond-item">
         <span class="cond-lbl">Condición de Pago</span>
-        <span class="cond-val">{{ $compra->estado ? 'Contado' : 'Crédito 30 días' }}</span>
+        <span class="cond-val">{{ $esContado ? 'Contado' : 'Crédito 30 días' }}</span>
     </div>
     <div class="cond-item">
         <span class="cond-lbl">Fecha de Compra</span>
@@ -228,7 +224,7 @@ tbody td.money { font-weight:700; color:#111827; }
     </div>
     <div class="cond-item">
         <span class="cond-lbl">Fecha Vencimiento</span>
-        <span class="cond-val">{{ $compra->estado ? 'Contado' : \Carbon\Carbon::parse($compra->fecha_compra)->addDays(30)->format('d/m/Y') }}</span>
+        <span class="cond-val">{{ $fechaVencimiento->format('d/m/Y') }}</span>
     </div>
     <div class="cond-item">
         <span class="cond-lbl">Moneda</span>
@@ -244,33 +240,55 @@ tbody td.money { font-weight:700; color:#111827; }
 <div class="table-section">
     <div class="table-header-label">Detalle de Productos / Mercancías</div>
     <table>
+@php
+    // Nuevo esquema (con desglose IVA/descuentos) = columnas base_gravable/iva_linea pobladas.
+    $esNueva = $compra->subtotal_base !== null;
+    $totalBruto = 0; $totalBase = 0; $totalIva = 0; $totalDescLineas = 0; $i = 1;
+@endphp
         <thead>
             <tr class="th-dark">
-                <th style="width:4%">#</th>
-                <th class="al" style="width:38%">Descripción</th>
-                <th style="width:8%">Unid.</th>
-                <th style="width:10%">Cant.</th>
-                <th style="width:16%">V. Unitario</th>
-                <th style="width:10%">Desc.</th>
-                <th style="width:14%">V. Total</th>
+                <th style="width:3%">#</th>
+                <th class="al" style="width:26%">Descripción</th>
+                <th style="width:7%">Cant.</th>
+                <th style="width:11%">V. Unitario</th>
+                <th style="width:9%">Desc.</th>
+                <th style="width:12%">Base Gravable</th>
+                <th style="width:10%">IVA</th>
+                <th style="width:12%">V. Total</th>
             </tr>
-            <tr class="gold-row"><td colspan="7"></td></tr>
+            <tr class="gold-row"><td colspan="8"></td></tr>
         </thead>
         <tbody>
-            @php $total = 0; $i = 1; @endphp
             @forelse($compra->detallesCompra as $det)
-                @php $sub = $det->cantidad * $det->precio_unitario; $total += $sub; @endphp
+                @php
+                    $bruto  = $det->cantidad * $det->precio_unitario;
+                    $tipo   = $det->descuento_tipo;
+                    $valor  = $det->descuento_valor;
+                    $descM  = 0.0;
+                    if ($tipo === 'porcentaje') { $descM = round($bruto * (float) $valor / 100, 2); }
+                    elseif ($tipo === 'fijo') { $descM = round((float) $valor, 2); }
+                    $base = $det->base_gravable;
+                    $iva  = $det->iva_linea;
+                    $tasa = $det->iva_tasa ?? 0.19;
+                    $lineTotal = $esNueva && $base !== null ? round((float) $base + (float) $iva, 2) : $bruto;
+                    $totalBruto += $bruto;
+                    $totalDescLineas += $descM;
+                    if ($esNueva && $base !== null) { $totalBase += (float) $base; $totalIva += (float) $iva; }
+                @endphp
                 <tr>
                     <td>{{ $i++ }}</td>
                     <td class="al">{{ $det->producto->nombre ?? 'N/A' }}</td>
-                    <td>UND</td>
                     <td>{{ number_format($det->cantidad, 0) }}</td>
                     <td class="money">${{ number_format($det->precio_unitario, 0, ',', '.') }}</td>
-                    <td>$0</td>
-                    <td class="money" style="color:#cfa63b;">${{ number_format($sub, 0, ',', '.') }}</td>
+                    <td>@if($descM > 0)${{ number_format($descM, 0, ',', '.') }}@else—@endif</td>
+                    <td>@if($esNueva && $base !== null)${{ number_format($base, 2, ',', '.') }}@else—@endif</td>
+                    <td>@if($esNueva && $base !== null)
+                        ${{ number_format($iva, 2, ',', '.') }}@if((float) $tasa > 0)<span style="color:#9ca3af;"> ({{ (float) $tasa * 100 }}%)</span>@endif
+                    @else—@endif</td>
+                    <td class="money" style="color:#cfa63b;">${{ number_format($lineTotal, 2, ',', '.') }}</td>
                 </tr>
             @empty
-                <tr><td colspan="7" style="text-align:center;padding:20px;color:#9ca3af;font-style:italic;">Sin productos registrados.</td></tr>
+                <tr><td colspan="8" style="text-align:center;padding:20px;color:#9ca3af;font-style:italic;">Sin productos registrados.</td></tr>
             @endforelse
         </tbody>
     </table>
@@ -278,26 +296,26 @@ tbody td.money { font-weight:700; color:#111827; }
 
 {{-- BOTTOM --}}
 @php
-    $iva          = round($total * 0.19, 2);
-    $totalConIva  = $total + $iva;
+    $totalOrden = (float) $compra->total_compra;
+    $baseGravable = (float) ($compra->subtotal_base ?? $totalBruto);
+    $ivaTotal = (float) ($compra->iva_total ?? 0);
 
-    function numeroALetrasOC($n) {
-        $n = (int) round($n);
-        $u = ['','UN','DOS','TRES','CUATRO','CINCO','SEIS','SIETE','OCHO','NUEVE',
-              'DIEZ','ONCE','DOCE','TRECE','CATORCE','QUINCE','DIECISÉIS','DIECISIETE','DIECIOCHO','DIECINUEVE'];
-        $d = ['','','VEINTE','TREINTA','CUARENTA','CINCUENTA','SESENTA','SETENTA','OCHENTA','NOVENTA'];
-        $c = ['','CIENTO','DOSCIENTOS','TRESCIENTOS','CUATROCIENTOS','QUINIENTOS','SEISCIENTOS','SETECIENTOS','OCHOCIENTOS','NOVECIENTOS'];
-        if ($n==0) return 'CERO'; if ($n==100) return 'CIEN'; if ($n==1000) return 'MIL'; if ($n==1000000) return 'UN MILLÓN';
-        $r='';
-        if ($n>=1000000) { $m=(int)($n/1000000); $r.=($m==1?'UN MILLÓN ':numeroALetrasOC($m).' MILLONES '); $n%=1000000; }
-        if ($n>=1000)    { $k=(int)($n/1000);    $r.=($k==1?'MIL ':numeroALetrasOC($k).' MIL '); $n%=1000; }
-        if ($n>=100)     { $r.=$c[(int)($n/100)].' '; $n%=100; }
-        if ($n>=20)      { $r.=$d[(int)($n/10)]; if ($n%10>0) $r.=' Y '.$u[$n%10]; $r.=' '; }
-        elseif ($n>0)    { $r.=$u[$n].' '; }
-        return trim($r);
-    }
-    $totalLetras = numeroALetrasOC($totalConIva) . ' PESOS M/CTE';
-    $ref = strtoupper(md5('OC-'.str_pad($compra->id,6,'0',STR_PAD_LEFT).'-'.$compra->created_at->format('Ymd')));
+    // Descuento REAL: diferencia entre el bruto (con IVA incluido) y el total final.
+    // NUNCA restar la base gravable (que ya excluye IVA) del bruto, pues inflaba la cifra
+    // mezclando bases con y sin IVA (ej. 34000 - 25714.29 = 8285.71 en vez de 3400 real).
+    $descuentosTotal = $esNueva ? round($totalBruto - $totalOrden, 2) : 0;
+
+    // Origen del descuento para una etiqueta clara (general / línea / ambos / ninguno).
+    $genTipoCompra = $compra->descuento_general_tipo;
+    $genValorCompra = $compra->descuento_general_valor;
+    $genTiene = $esNueva && !empty($genTipoCompra) && (float) $genValorCompra > 0;
+    $lineaTiene = $esNueva && $totalDescLineas > 0;
+    if ($genTiene && $lineaTiene) { $descuentoLabel = 'Descuento (línea + general)'; }
+    elseif ($genTiene) { $descuentoLabel = 'Descuento General'; }
+    elseif ($lineaTiene) { $descuentoLabel = 'Descuentos de Línea'; }
+    else { $descuentoLabel = ''; }
+
+    $totalLetras  = \App\Support\NumeroALetras::convertir($totalOrden);
 @endphp
 
 <div class="bottom-section">
@@ -309,27 +327,47 @@ tbody td.money { font-weight:700; color:#111827; }
         <div class="obs-box">
             <div class="obs-title">Observaciones</div>
             <div class="obs-val">
-                {{ $compra->estado ? 'Pago de contado. Gracias por su gestión con Kairos.' : 'Orden a crédito 30 días. Vence el ' . \Carbon\Carbon::parse($compra->fecha_compra)->addDays(30)->format('d/m/Y') . '. Aplican intereses por mora.' }}
+                {{ $esContado ? 'Pago de contado. Gracias por su gestión con Kairos.' : 'Orden a crédito 30 días. Vence el ' . $fechaVencimiento->format('d/m/Y') . '. Aplican intereses por mora.' }}
             </div>
         </div>
     </div>
     <div class="bottom-right">
         <table class="totales-table">
+            @if($esNueva)
+                <tr>
+                    <td class="t-label">Subtotal Bruto</td>
+                    <td class="t-val">${{ number_format($totalBruto, 2, ',', '.') }}</td>
+                </tr>
+                @if($descuentosTotal > 0)
+                <tr>
+                    <td class="t-label">{{ $descuentoLabel }}</td>
+                    <td class="t-val" style="color:#dc2626;">-${{ number_format($descuentosTotal, 2, ',', '.') }}</td>
+                </tr>
+                @if($genTiene && !$lineaTiene)
+                <tr>
+                    <td class="t-label" style="color:#9ca3af;font-size:8px;padding-top:2px;">Descuento aplicado sobre el total de la orden (no por línea)</td>
+                    <td class="t-val" style="color:#9ca3af;font-size:8px;">{{ $genTipoCompra === 'fijo' ? 'Fijo' : $genValorCompra . '%' }}</td>
+                </tr>
+                @endif
+                @endif
+                <tr>
+                    <td class="t-label">Base Gravable</td>
+                    <td class="t-val">${{ number_format($baseGravable, 2, ',', '.') }}</td>
+                </tr>
+                <tr class="iva-row">
+                    <td class="t-label">IVA Descontable</td>
+                    <td class="t-val">${{ number_format($ivaTotal, 2, ',', '.') }}</td>
+                </tr>
+            @endif
+            @if((float) $compra->redondeo != 0)
             <tr>
-                <td class="t-label">Subtotal (sin IVA)</td>
-                <td class="t-val">${{ number_format($total, 0, ',', '.') }}</td>
+                <td class="t-label">Ajuste al peso</td>
+                <td class="t-val">{{ $compra->redondeo < 0 ? '-' : '' }}${{ number_format(abs((float) $compra->redondeo), 2, ',', '.') }}</td>
             </tr>
-            <tr class="iva-row">
-                <td class="t-label">IVA (19%)</td>
-                <td class="t-val">${{ number_format($iva, 0, ',', '.') }}</td>
-            </tr>
-            <tr>
-                <td class="t-label">Descuentos</td>
-                <td class="t-val">$0</td>
-            </tr>
+            @endif
             <tr class="total-final">
                 <td class="t-label">Total Orden</td>
-                <td class="t-val">${{ number_format($totalConIva, 0, ',', '.') }}</td>
+                <td class="t-val">${{ number_format($totalOrden, 2, ',', '.') }}</td>
             </tr>
         </table>
     </div>
@@ -358,7 +396,7 @@ tbody td.money { font-weight:700; color:#111827; }
     </div>
     <div class="footer-right">
         <div class="footer-date">Generado: {{ now()->format('d/m/Y H:i') }}</div>
-        <div class="footer-ref">OC-{{ str_pad($compra->id, 6, '0', STR_PAD_LEFT) }} &nbsp;|&nbsp; kairos@gmail.com</div>
+        <div class="footer-ref">OC-{{ str_pad($compra->id, 6, '0', STR_PAD_LEFT) }} &nbsp;|&nbsp; {{ config('kairos.email') }}</div>
     </div>
 </div>
 <div class="stripe-bottom"></div>

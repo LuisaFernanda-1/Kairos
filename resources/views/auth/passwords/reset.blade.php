@@ -2,6 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v={{ filemtime(public_path('favicon.ico')) }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Nueva contraseña — {{ config('app.name', 'Kairos') }}</title>
@@ -12,7 +13,7 @@
     <div class="auth-container">
 
         <div class="auth-logo">
-            <img src="{{ asset('img/kairosimg.jpeg') }}" alt="Logo Kairos">
+            <img src="{{ asset('img/logo-kairos-web.jpg') }}" alt="Logo Kairos">
         </div>
 
         <div class="auth-card">

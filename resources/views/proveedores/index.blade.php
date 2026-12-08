@@ -84,11 +84,11 @@
                             <th style="width:20%"> <div class="th-content"><i class="fas fa-envelope"></i><span>Correo</span></div></th>
                             <th style="width:20%"> <div class="th-content"><i class="fas fa-map-marker-alt"></i><span>Dirección</span></div></th>
                             <th style="width:9%">  <div class="th-content"><i class="fas fa-toggle-on"></i><span>Estado</span></div></th>
-                            <th style="width:8%">  <div class="th-content"><i class="fas fa-cogs"></i><span>Acciones</span></div></th>
+                            <th class="col-acciones" style="--acciones:3;"><div class="th-content"><i class="fas fa-cogs"></i><span>Acciones</span></div></th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($proveedores as $proveedor)
+                        @foreach($proveedores as $proveedor)
                         <tr>
                             <td class="text-center">
                                 <span class="id-badge">{{ $proveedor->id }}</span>
@@ -119,6 +119,7 @@
                             </td>
                             <td class="text-center">
                                 <input data-type="proveedor"
+                                       data-url="{{ route('cambioestadoproveedor') }}"
                                        data-id="{{ $proveedor->id }}"
                                        class="toggle-class"
                                        type="checkbox"
@@ -127,9 +128,10 @@
                                        data-on="Activo"
                                        data-off="Inactivo"
                                        data-size="xs"
-                                       {{ $proveedor->estado ? 'checked' : '' }}>
+                                       {{ $proveedor->estado ? 'checked' : '' }}
+                                       {{ auth()->user()->esAdmin() ? '' : 'disabled' }}>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center col-acciones">
                                 <div class="btn-group-modern">
                                     <a href="{{ route('proveedores.show', $proveedor) }}"
                                        class="btn-mini btn-ver" title="Ver detalle" data-toggle="tooltip">
@@ -139,12 +141,16 @@
                                        class="btn-mini btn-editar" title="Editar" data-toggle="tooltip">
                                         <i class="fas fa-edit"></i>
                                     </a>
+                                    @if(auth()->user()->esAdmin())
                                     <button type="button"
                                             class="btn-mini btn-eliminar"
                                             title="Eliminar" data-toggle="tooltip"
                                             onclick="confirmDelete({{ $proveedor->id }})">
                                         <i class="fas fa-trash-alt"></i>
                                     </button>
+                                    @else
+                                    <span class="btn-mini btn-slot-vacio" aria-hidden="true"></span>
+                                    @endif
                                 </div>
                                 <form id="delete-form-{{ $proveedor->id }}"
                                       action="{{ route('proveedores.destroy', $proveedor) }}"
@@ -153,19 +159,17 @@
                                 </form>
                             </td>
                         </tr>
-                        @empty
-                        <tr>
-                            <td colspan="7">
-                                <div class="empty-state">
-                                    <i class="fas fa-truck-loading"></i>
-                                    <p>No hay proveedores registrados</p>
-                                    <small>Comienza agregando tu primer proveedor</small>
-                                </div>
-                            </td>
-                        </tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
+                {{-- Mensaje de tabla vacía: lo muestra DataTables (una fila con colspan rompe DataTables). --}}
+                <div id="tabla-vacia" class="d-none">
+                    <div class="empty-state">
+                        <i class="fas fa-truck-loading"></i>
+                        <p>No hay proveedores registrados</p>
+                        <small>Comienza agregando tu primer proveedor</small>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -219,12 +223,13 @@ $(document).ready(function () {
         autoWidth: false,
         pageLength: 25,
         order: [[0, 'asc']],
+        columnDefs: [{ targets: 'col-acciones', orderable: false }],
         language: {
             sLengthMenu:   "Mostrar _MENU_ registros",
             sSearch:       "",
             sSearchPlaceholder: "Buscar...",
             sZeroRecords:  "No se encontraron resultados",
-            sEmptyTable:   "Sin datos disponibles",
+            sEmptyTable: $('#tabla-vacia').html(),
             sInfo:         "_START_ – _END_ de _TOTAL_ registros",
             sInfoEmpty:    "0 registros",
             sInfoFiltered: "(filtrado de _MAX_)",

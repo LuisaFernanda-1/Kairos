@@ -265,7 +265,7 @@
 
 /* ==================== DETAIL CARD ==================== */
 .detail-card { background: white; border-radius: 15px; box-shadow: 0 2px 15px rgba(0,0,0,0.08); overflow: hidden; height: 100%; }
-.detail-card-header { background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%); padding: 1.25rem 1.5rem; display: flex; align-items: center; gap: 0.75rem; }
+.detail-card-header { background: #1a1d23; padding: 1.25rem 1.5rem; display: flex; align-items: center; gap: 0.75rem; }
 .detail-card-header i { color: #cfa63b; font-size: 1.3rem; }
 .detail-card-header h4 { color: white; font-size: 1.1rem; font-weight: 700; margin: 0; }
 .detail-card-body { padding: 1.5rem; }

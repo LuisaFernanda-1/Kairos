@@ -2,9 +2,10 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v={{ filemtime(public_path('favicon.ico')) }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ config('app.name', 'Kairos') }}</title>
+    <title>@hasSection('title')@yield('title') · @endif{{ config('app.name', 'Kairos') }}</title>
 
     <!-- Google Font: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -132,7 +133,7 @@
         .page-subtitle { color: rgba(255,255,255,.45); font-size: .88rem; margin: 0; }
 
         /* ── HEADER BUTTONS ── */
-        .header-actions { display: flex; gap: .6rem; justify-content: flex-end; }
+        .header-actions { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: flex-end; }
         .btn-back {
             background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15); color: rgba(255,255,255,.8);
             padding: .5rem 1.2rem; border-radius: 10px; font-weight: 600;
@@ -147,6 +148,12 @@
             box-shadow: 0 4px 14px rgba(207,166,59,.4);
         }
         .btn-primary-custom:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(207,166,59,.5); color: #1a1d23; text-decoration: none; }
+        .btn-anular-header {
+            background: rgba(220,38,38,.12); border: 1px solid rgba(248,113,113,.55); color: #fca5a5;
+            padding: .5rem 1.2rem; border-radius: 10px; font-weight: 600; cursor: pointer;
+            font-size: .83rem; transition: all .2s; display: inline-flex; align-items: center; gap: .4rem;
+        }
+        .btn-anular-header:hover { background: #dc2626; border-color: #dc2626; color: white; }
 
         /* ── STAT MINI CARDS ── */
         .stat-card-mini {
@@ -223,7 +230,21 @@
         }
 
         /* ── ACTION BUTTONS ── */
-        .btn-group-modern { display: flex; gap: .3rem; justify-content: center; flex-wrap: nowrap; }
+        .btn-group-modern { display: flex; gap: .3rem; justify-content: center; flex-wrap: nowrap; white-space: nowrap; }
+        /* Columna de acciones: ancho fijo según la cantidad de posiciones (--acciones en el <th>). */
+        th.col-acciones {
+            --acciones: 3;
+            width: calc(var(--acciones) * 30px + (var(--acciones) - 1) * .3rem + 1.5rem) !important;
+            min-width: calc(var(--acciones) * 30px + (var(--acciones) - 1) * .3rem + 1.5rem);
+        }
+        .col-acciones { white-space: nowrap; }
+        /* Reserva el espacio de una acción que no aplica en la fila, para que las demás queden alineadas. */
+        .btn-slot-vacio { visibility: hidden; pointer-events: none; }
+
+        /* ── SALDO PENDIENTE: verde en 0, rojo si queda deuda ── */
+        .saldo-cero     { color: #27ae60 !important; }
+        .saldo-positivo { color: #e74c3c !important; }
+        .saldo-cell { font-weight: 700; font-size: .8rem; white-space: nowrap; }
         .btn-mini {
             width: 30px; height: 30px; border-radius: 7px; border: none;
             display: inline-flex; align-items: center; justify-content: center;
@@ -237,6 +258,39 @@
         .btn-print:hover   { background: #059669; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(16,185,129,.4); color: white; text-decoration: none; }
         .btn-eliminar { background: #ef4444; }
         .btn-eliminar:hover { background: #dc2626; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(239,68,68,.4); }
+        /* Abonar / registrar pago: dorado en facturas, compras y ambas carteras. */
+        .btn-abonar  { background: linear-gradient(135deg, #cfa63b, #e0bf6b); }
+        .btn-abonar:hover  { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(207,166,59,.45); color: white; text-decoration: none; }
+        /* Anular (factura, compra o abono): contorno rojo; se rellena al pasar el mouse. */
+        .btn-anular  { background: white; color: #dc2626; border: 1.5px solid #fca5a5; }
+        .btn-anular:hover  { background: #dc2626; border-color: #dc2626; color: white; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(220,38,38,.35); }
+
+        /* ── ESTADOS DE PAGO: mismos colores en listados, detalles y carteras ── */
+        .estado-mini { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .7rem; border-radius: 20px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+        .estado-mini-pagado    { background: rgba(39,174,96,.12);  color: #27ae60; border: 1px solid rgba(39,174,96,.3); }
+        .estado-mini-parcial   { background: rgba(207,166,59,.12); color: #b8942e; border: 1px solid rgba(207,166,59,.3); }
+        .estado-mini-pendiente { background: rgba(231,76,60,.12);  color: #e74c3c; border: 1px solid rgba(231,76,60,.3); }
+        .estado-mini-anulada   { background: rgba(120,130,140,.12); color: #6b7280; border: 1px solid rgba(120,130,140,.35); }
+
+        /* ── LISTADOS: encabezados, filtros y badges comunes ── */
+        .th-content { display: flex; align-items: center; justify-content: center; gap: .3rem; }
+        .th-content i { color: #cfa63b; font-size: .7rem; }
+        .filter-bar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .75rem; padding: .9rem 1.25rem; background: #f8fafc; border-bottom: 1px solid #f3f4f6; }
+        .filter-group { display: flex; flex-direction: column; gap: .25rem; }
+        .filter-group label { font-size: .72rem; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .5px; }
+        .filter-group label i { color: #cfa63b; margin-right: .25rem; }
+        .filter-input { height: 34px; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 0 .75rem; font-size: .82rem; color: #374151; background: white; transition: border-color .2s; outline: none; min-width: 130px; }
+        .filter-input:focus { border-color: #cfa63b; }
+        .btn-filter-clear { height: 34px; padding: 0 .9rem; background: white; border: 1.5px solid #e5e7eb; border-radius: 8px; font-size: .78rem; font-weight: 600; color: #6b7280; cursor: pointer; transition: all .2s; display: flex; align-items: center; gap: .3rem; }
+        .btn-filter-clear:hover { background: #f43f5e; color: white; border-color: #f43f5e; }
+        .date-badge { display: inline-flex; align-items: center; gap: .3rem; background: #e3f2fd; color: #1976d2; padding: .3rem .6rem; border-radius: 5px; font-weight: 600; font-size: .75rem; white-space: nowrap; }
+        .date-badge i { font-size: .7rem; }
+        .total-badge { background: linear-gradient(135deg, #27ae60 0%, #229954 100%); color: white; padding: .3rem .8rem; border-radius: 15px; font-weight: 700; font-size: .8rem; display: inline-block; white-space: nowrap; }
+
+        /* ── ENTRADA ANIMADA DE TARJETAS ── */
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+        .stat-card-mini { animation: fadeUp .45s ease backwards; }
+        .data-card { animation: fadeUp .45s .15s ease backwards; }
 
         /* ── EMPTY STATE ── */
         .empty-state { text-align: center; padding: 3rem 1rem; }
@@ -427,7 +481,7 @@
     <script src="{{ asset('backend/plugins/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
     
     <!-- 4. AdminLTE y plugins -->
-    <script src="{{ asset('backend/plugins/chart.js/Chart.min.js') }}"></script>
+    {{-- Chart.js lo carga solo el dashboard (v4); aquí se cargaba la v2 de AdminLTE y la sobrescribía. --}}
     <script src="{{ asset('backend/plugins/sparklines/sparkline.js') }}"></script>
     <script src="{{ asset('backend/plugins/jqvmap/jquery.vmap.min.js') }}"></script>
     <script src="{{ asset('backend/plugins/jqvmap/maps/jquery.vmap.usa.js') }}"></script>
@@ -459,7 +513,7 @@
     <!-- 7. Tus scripts personalizados (en orden correcto) -->
     <script src="{{ asset('backend/dist/js/table.js') }}"></script>
     <script src="{{ asset('backend/dist/js/delete-confirm.js') }}"></script>
-    <script src="{{ asset('backend/dist/js/statuschange.js') }}"></script>
+    <script src="{{ asset('backend/dist/js/statuschange.js') }}?v={{ filemtime(public_path('backend/dist/js/statuschange.js')) }}"></script>
     <script src="{{ asset('backend/dist/js/toggle.js') }}"></script>
     <script src="{{ asset('backend/dist/js/select2.js') }}"></script>
     <script src="{{ asset('backend/dist/js/selectors.js') }}"></script>
@@ -480,13 +534,37 @@
                 window.KAIROS_PDF_LOGO = c.toDataURL('image/jpeg', 0.88);
             } catch (e) {}
         };
-        img.src = '{{ asset("img/kairosimg.jpeg") }}';
+        img.src = '{{ asset("img/logo-kairos-web.jpg") }}';
     })();
     window.kairosLogoBlock = function () {
         return KAIROS_PDF_LOGO
             ? { image: KAIROS_PDF_LOGO, fit: [70, 70] }
             : { text: '' };
     };
+    </script>
+
+    <script>
+    // Anular un abono (carteras): misma confirmación que al anular facturas y compras.
+    $(document).on('submit', 'form.form-anular-abono', function (e) {
+        var form = this;
+        if (form.dataset.confirmado) return;
+        e.preventDefault();
+        Swal.fire({
+            title: '¿Anular abono de ' + form.dataset.monto + '?',
+            text: 'El saldo y el estado de la cartera se recalcularán. Esta acción es permanente.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dc2626',
+            cancelButtonColor: '#6b7280',
+            confirmButtonText: '<i class="fas fa-ban mr-1"></i>Anular',
+            cancelButtonText: 'Cancelar'
+        }).then(function (r) {
+            if (r.isConfirmed) {
+                form.dataset.confirmado = '1';
+                form.submit();
+            }
+        });
+    });
     </script>
 
     @stack('scripts')

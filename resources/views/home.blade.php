@@ -129,19 +129,19 @@
             <div class="panel-header"><i class="fas fa-bolt"></i> Acciones Rápidas</div>
             <div class="quick-actions-grid">
                 <a href="{{ route('facturas.create') }}" class="quick-action">
-                    <div class="qa-ico qa-gold"><i class="fas fa-file-invoice-dollar"></i></div>
+                    <div class="qa-ico qa-violet"><i class="fas fa-file-invoice-dollar"></i></div>
                     <span>Nueva Factura</span>
                 </a>
                 <a href="{{ route('compras.create') }}" class="quick-action">
-                    <div class="qa-ico qa-sky"><i class="fas fa-shopping-cart"></i></div>
+                    <div class="qa-ico qa-rose"><i class="fas fa-shopping-cart"></i></div>
                     <span>Nueva Compra</span>
                 </a>
                 <a href="{{ route('productos.create') }}" class="quick-action">
-                    <div class="qa-ico qa-teal"><i class="fas fa-box"></i></div>
+                    <div class="qa-ico qa-gold"><i class="fas fa-box"></i></div>
                     <span>Nuevo Producto</span>
                 </a>
                 <a href="{{ route('clientes.create') }}" class="quick-action">
-                    <div class="qa-ico qa-violet"><i class="fas fa-user-plus"></i></div>
+                    <div class="qa-ico qa-indigo"><i class="fas fa-user-plus"></i></div>
                     <span>Nuevo Cliente</span>
                 </a>
                 <a href="{{ route('movimientos.index') }}" class="quick-action">
@@ -149,7 +149,7 @@
                     <span>Movimientos</span>
                 </a>
                 <a href="{{ route('proveedores.create') }}" class="quick-action">
-                    <div class="qa-ico qa-rose"><i class="fas fa-truck"></i></div>
+                    <div class="qa-ico qa-teal"><i class="fas fa-truck"></i></div>
                     <span>Nuevo Proveedor</span>
                 </a>
             </div>
@@ -185,7 +185,7 @@
             </div>
         </div>
         <div class="home-panel">
-            <div class="panel-header"><i class="fas fa-exclamation-triangle" style="color:#f43f5e;"></i> Stock Bajo</div>
+            <div class="panel-header panel-header-alerta"><i class="fas fa-exclamation-triangle"></i> Stock Bajo</div>
             @if($productosStockBajo->count() > 0)
                 <div class="stock-list">
                     @foreach($productosStockBajo->take(6) as $p)
@@ -346,6 +346,7 @@ document.addEventListener('DOMContentLoaded', function () {
 }
 .panel-header { font-size: .88rem; font-weight: 700; color: #374151; margin-bottom: 1.1rem; display: flex; align-items: center; gap: .4rem; }
 .panel-header i { color: #cfa63b; }
+.panel-header-alerta i { color: #f43f5e; }
 .panel-header-section { font-size: .9rem; font-weight: 700; color: #111827; margin: 1.5rem 0 .9rem; padding-left: .9rem; border-left: 3px solid #cfa63b; display: flex; align-items: center; gap: .4rem; }
 .panel-header-section i { color: #cfa63b; }
 
@@ -376,8 +377,9 @@ document.addEventListener('DOMContentLoaded', function () {
 .quick-action:hover { background: white; border-color: #e5e7eb; box-shadow: 0 4px 12px rgba(0,0,0,.08); transform: translateY(-2px); text-decoration: none; }
 .quick-action span { font-size: .73rem; color: #374151; font-weight: 600; text-align: center; line-height: 1.2; }
 .qa-ico { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: .95rem; }
+/* Mismo color por módulo que las tarjetas de arriba, el menú superior y el lateral. */
+.qa-indigo { background: rgba(99,102,241,.1);  color: #6366f1; }
 .qa-gold   { background: rgba(207,166,59,.12); color: #cfa63b; }
-.qa-sky    { background: rgba(14,165,233,.1);  color: #0ea5e9; }
 .qa-teal   { background: rgba(16,185,129,.1);  color: #10b981; }
 .qa-violet { background: rgba(139,92,246,.1);  color: #8b5cf6; }
 .qa-gray   { background: rgba(107,114,128,.1); color: #6b7280; }

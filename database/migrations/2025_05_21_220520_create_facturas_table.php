@@ -14,7 +14,7 @@ return new class extends Migration
             $table->dateTime('fecha');
             $table->decimal('total', 10, 2);
             $table->boolean('estado')->default(true);
-            $table->foreignId('registrado_por')->constrained('users')->change();
+            $table->foreignId('registrado_por')->constrained('users');
             $table->timestamps();
         });
     }

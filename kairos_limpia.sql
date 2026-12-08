@@ -1,6 +1,6 @@
 -- MariaDB dump 10.19  Distrib 10.4.32-MariaDB, for Win64 (AMD64)
 --
--- Host: localhost    Database: kairos
+-- Host: 127.0.0.1    Database: kairos_sql_limpio_tmp
 -- ------------------------------------------------------
 -- Server version	10.4.32-MariaDB
 
@@ -27,13 +27,21 @@ CREATE TABLE `abonos` (
   `carterable_type` varchar(255) NOT NULL,
   `carterable_id` bigint(20) unsigned NOT NULL,
   `monto` decimal(10,2) NOT NULL,
+  `fecha_pago` date DEFAULT NULL,
   `metodo_pago` enum('efectivo','transferencia','cheque','tarjeta') NOT NULL,
   `observacion` text DEFAULT NULL,
+  `clave_envio` varchar(64) DEFAULT NULL,
+  `anulado` tinyint(1) NOT NULL DEFAULT 0,
+  `anulado_por` bigint(20) unsigned DEFAULT NULL,
+  `anulado_en` timestamp NULL DEFAULT NULL,
   `registrado_por` bigint(20) unsigned NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `abonos_clave_envio_unique` (`clave_envio`),
   KEY `abonos_registrado_por_foreign` (`registrado_por`),
+  KEY `abonos_anulado_por_foreign` (`anulado_por`),
+  CONSTRAINT `abonos_anulado_por_foreign` FOREIGN KEY (`anulado_por`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `abonos_registrado_por_foreign` FOREIGN KEY (`registrado_por`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -45,6 +53,44 @@ CREATE TABLE `abonos` (
 LOCK TABLES `abonos` WRITE;
 /*!40000 ALTER TABLE `abonos` DISABLE KEYS */;
 /*!40000 ALTER TABLE `abonos` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `auditorias`
+--
+
+DROP TABLE IF EXISTS `auditorias`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `auditorias` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned DEFAULT NULL,
+  `usuario_nombre` varchar(255) DEFAULT NULL,
+  `evento` varchar(30) NOT NULL,
+  `auditable_type` varchar(255) DEFAULT NULL,
+  `auditable_id` bigint(20) unsigned DEFAULT NULL,
+  `valores_anteriores` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`valores_anteriores`)),
+  `valores_nuevos` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`valores_nuevos`)),
+  `ip_address` varchar(45) DEFAULT NULL,
+  `user_agent` varchar(500) DEFAULT NULL,
+  `url` varchar(500) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `auditorias_user_id_foreign` (`user_id`),
+  KEY `auditorias_auditable_type_auditable_id_index` (`auditable_type`,`auditable_id`),
+  KEY `auditorias_evento_index` (`evento`),
+  KEY `auditorias_created_at_index` (`created_at`),
+  CONSTRAINT `auditorias_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `auditorias`
+--
+
+LOCK TABLES `auditorias` WRITE;
+/*!40000 ALTER TABLE `auditorias` DISABLE KEYS */;
+/*!40000 ALTER TABLE `auditorias` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
@@ -108,6 +154,7 @@ CREATE TABLE `cartera_clientes` (
   `monto_total` decimal(10,2) NOT NULL DEFAULT 0.00,
   `saldo_pendiente` decimal(10,2) NOT NULL,
   `fecha_vencimiento` date DEFAULT NULL,
+  `anulada` tinyint(1) NOT NULL DEFAULT 0,
   `estado` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -139,6 +186,7 @@ CREATE TABLE `cartera_proveedores` (
   `monto_total` decimal(10,2) NOT NULL DEFAULT 0.00,
   `saldo_pendiente` decimal(10,2) NOT NULL,
   `fecha_vencimiento` date DEFAULT NULL,
+  `anulada` tinyint(1) NOT NULL DEFAULT 0,
   `estado` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -170,11 +218,12 @@ CREATE TABLE `clientes` (
   `tipo_persona` varchar(20) NOT NULL DEFAULT 'Natural',
   `regimen_tributario` varchar(50) NOT NULL DEFAULT 'No responsable de IVA',
   `nombre_tienda` varchar(255) DEFAULT NULL,
-  `telefono` varchar(255) NOT NULL,
-  `direccion` varchar(255) NOT NULL,
+  `telefono` varchar(255) DEFAULT NULL,
+  `direccion` varchar(255) DEFAULT NULL,
   `municipio` varchar(100) DEFAULT NULL,
+  `plazo_credito_dias` smallint(5) unsigned NOT NULL DEFAULT 30,
   `nit` varchar(255) NOT NULL,
-  `correo_electronico` varchar(255) NOT NULL,
+  `correo_electronico` varchar(255) DEFAULT NULL,
   `estado` tinyint(1) NOT NULL DEFAULT 1,
   `registrado_por` bigint(20) unsigned NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -206,7 +255,15 @@ CREATE TABLE `compras` (
   `proveedor_id` bigint(20) unsigned NOT NULL,
   `fecha_compra` datetime NOT NULL,
   `total_compra` decimal(10,2) NOT NULL,
+  `descuento_general_tipo` enum('porcentaje','fijo') DEFAULT NULL,
+  `descuento_general_valor` decimal(10,2) DEFAULT NULL,
+  `subtotal_base` decimal(10,2) DEFAULT NULL,
+  `iva_total` decimal(10,2) DEFAULT NULL,
+  `redondeo` decimal(12,2) NOT NULL DEFAULT 0.00,
   `estado` tinyint(1) NOT NULL DEFAULT 1,
+  `anulada` tinyint(1) NOT NULL DEFAULT 0,
+  `fecha_anulacion` timestamp NULL DEFAULT NULL,
+  `motivo_anulacion` varchar(255) DEFAULT NULL,
   `registrado_por` bigint(20) unsigned NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -228,6 +285,32 @@ LOCK TABLES `compras` WRITE;
 UNLOCK TABLES;
 
 --
+-- Table structure for table `consecutivos`
+--
+
+DROP TABLE IF EXISTS `consecutivos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `consecutivos` (
+  `clave` varchar(30) NOT NULL,
+  `ultimo` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`clave`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `consecutivos`
+--
+
+LOCK TABLES `consecutivos` WRITE;
+/*!40000 ALTER TABLE `consecutivos` DISABLE KEYS */;
+INSERT INTO `consecutivos` VALUES ('factura',0,'2026-12-08 18:09:12','2026-12-08 18:09:12');
+/*!40000 ALTER TABLE `consecutivos` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `detalle_compras`
 --
 
@@ -240,7 +323,12 @@ CREATE TABLE `detalle_compras` (
   `producto_id` bigint(20) unsigned NOT NULL,
   `cantidad` int(11) NOT NULL,
   `precio_unitario` decimal(10,2) NOT NULL,
+  `descuento_tipo` enum('porcentaje','fijo') DEFAULT NULL,
+  `descuento_valor` decimal(10,2) DEFAULT NULL,
   `subtotal` decimal(10,2) NOT NULL,
+  `iva_tasa` decimal(5,2) NOT NULL DEFAULT 0.19,
+  `base_gravable` decimal(10,2) DEFAULT NULL,
+  `iva_linea` decimal(10,2) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -273,7 +361,11 @@ CREATE TABLE `detalle_facturas` (
   `producto_id` bigint(20) unsigned NOT NULL,
   `cantidad_producto` int(11) NOT NULL,
   `precio_unitario` decimal(10,2) NOT NULL,
+  `descuento_tipo` enum('porcentaje','fijo') DEFAULT NULL,
+  `descuento_valor` decimal(10,2) DEFAULT NULL,
   `subtotal` decimal(10,2) NOT NULL,
+  `base_gravable` decimal(10,2) DEFAULT NULL,
+  `iva_linea` decimal(10,2) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -302,21 +394,33 @@ DROP TABLE IF EXISTS `facturas`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `facturas` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `numero` bigint(20) unsigned DEFAULT NULL,
   `cliente_id` bigint(20) unsigned NOT NULL,
   `vendedor_id` bigint(20) unsigned DEFAULT NULL,
   `fecha` datetime NOT NULL,
   `subtotal` decimal(12,2) NOT NULL DEFAULT 0.00,
   `iva` decimal(12,2) NOT NULL DEFAULT 0.00,
-  `total` decimal(10,2) NOT NULL,
+  `iva_tarifa` decimal(5,2) DEFAULT NULL,
+  `redondeo` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `total` decimal(12,2) NOT NULL,
+  `descuento_general_tipo` enum('porcentaje','fijo') DEFAULT NULL,
+  `descuento_general_valor` decimal(10,2) DEFAULT NULL,
   `estado` tinyint(1) NOT NULL DEFAULT 1,
+  `anulada` tinyint(1) NOT NULL DEFAULT 0,
+  `fecha_anulacion` timestamp NULL DEFAULT NULL,
+  `motivo_anulacion` varchar(255) DEFAULT NULL,
+  `anulada_por` bigint(20) unsigned DEFAULT NULL,
   `observaciones` text DEFAULT NULL,
   `registrado_por` bigint(20) unsigned NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `facturas_numero_unique` (`numero`),
   KEY `facturas_cliente_id_foreign` (`cliente_id`),
   KEY `facturas_registrado_por_foreign` (`registrado_por`),
   KEY `facturas_vendedor_id_foreign` (`vendedor_id`),
+  KEY `facturas_anulada_por_foreign` (`anulada_por`),
+  CONSTRAINT `facturas_anulada_por_foreign` FOREIGN KEY (`anulada_por`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `facturas_cliente_id_foreign` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`),
   CONSTRAINT `facturas_registrado_por_foreign` FOREIGN KEY (`registrado_por`) REFERENCES `users` (`id`),
   CONSTRAINT `facturas_vendedor_id_foreign` FOREIGN KEY (`vendedor_id`) REFERENCES `vendedores` (`id`) ON DELETE SET NULL
@@ -433,7 +537,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=22 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=41 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -442,7 +546,7 @@ CREATE TABLE `migrations` (
 
 LOCK TABLES `migrations` WRITE;
 /*!40000 ALTER TABLE `migrations` DISABLE KEYS */;
-INSERT INTO `migrations` VALUES (1,'0001_01_01_000000_create_users_table',1),(2,'0001_01_01_000001_create_cache_table',1),(3,'0001_01_01_000002_create_jobs_table',1),(4,'2025_05_21_220504_create_clientes_table',1),(5,'2025_05_21_220504_create_proveedores_table',1),(6,'2025_05_21_220504_create_vendedores_table',1),(7,'2025_05_21_220515_create_productos_table',1),(8,'2025_05_21_220520_create_compras_table',1),(9,'2025_05_21_220520_create_facturas_table',1),(10,'2025_05_21_220528_create_detalle_compras_table',1),(11,'2025_05_21_220528_create_detalle_facturas_table',1),(12,'2025_05_21_220533_create_cartera_clientes_table',1),(13,'2025_05_21_220533_create_cartera_proveedores_table',1),(14,'2025_05_21_220533_create_pagos_table',1),(15,'2025_06_23_205640_add_vendedor_y_observaciones_to_facturas_table',1),(16,'2026_01_27_214920_add_observaciones_to_facturas_table',1),(17,'2026_03_13_233033_add_monto_total_to_carteras',1),(18,'2026_03_13_233050_create_abonos_table',1),(19,'2026_06_09_000001_create_movimientos_stock_table',1),(20,'2026_06_18_000001_add_subtotal_iva_to_facturas_table',1),(21,'2026_06_18_000002_add_campos_colombia_to_clientes_and_proveedores',1);
+INSERT INTO `migrations` VALUES (1,'0001_01_01_000000_create_users_table',1),(2,'0001_01_01_000001_create_cache_table',1),(3,'0001_01_01_000002_create_jobs_table',1),(4,'2025_05_21_220504_create_clientes_table',1),(5,'2025_05_21_220504_create_proveedores_table',1),(6,'2025_05_21_220504_create_vendedores_table',1),(7,'2025_05_21_220515_create_productos_table',1),(8,'2025_05_21_220520_create_compras_table',1),(9,'2025_05_21_220520_create_facturas_table',1),(10,'2025_05_21_220528_create_detalle_compras_table',1),(11,'2025_05_21_220528_create_detalle_facturas_table',1),(12,'2025_05_21_220533_create_cartera_clientes_table',1),(13,'2025_05_21_220533_create_cartera_proveedores_table',1),(14,'2025_05_21_220533_create_pagos_table',1),(15,'2025_06_23_205640_add_vendedor_y_observaciones_to_facturas_table',1),(16,'2026_01_27_214920_add_observaciones_to_facturas_table',1),(17,'2026_03_13_233033_add_monto_total_to_carteras',1),(18,'2026_03_13_233050_create_abonos_table',1),(19,'2026_06_09_000001_create_movimientos_stock_table',1),(20,'2026_06_18_000001_add_subtotal_iva_to_facturas_table',1),(21,'2026_06_18_000002_add_campos_colombia_to_clientes_and_proveedores',1),(22,'2026_08_28_214449_add_anulado_to_abonos_table',1),(23,'2026_08_29_000001_add_iva_incluido_to_detalle_facturas_table',1),(24,'2026_08_30_100000_add_iva_descuento_to_detalle_compras_table',1),(25,'2026_08_30_100001_add_iva_totales_descuento_general_to_compras_table',1),(26,'2026_08_30_110000_add_descuento_to_detalle_facturas_table',1),(27,'2026_08_30_110001_add_descuento_general_to_facturas_table',1),(28,'2026_08_31_131711_add_anulacion_fields_to_compras_y_carteras',1),(29,'2026_09_25_000001_create_auditorias_table',1),(30,'2026_09_25_000002_add_rol_to_users_table',1),(31,'2026_09_25_000003_add_activo_to_users_table',1),(32,'2026_09_26_000001_add_anulacion_facturas_e_idempotencia_abonos',1),(33,'2026_09_26_000002_restringir_borrado_productos_con_kardex',1),(34,'2026_09_26_000003_add_consecutivo_facturas',1),(35,'2026_09_26_000004_add_fecha_pago_to_abonos',1),(36,'2026_09_26_000005_add_redondeo_iva_tarifa',1),(37,'2026_12_08_000001_add_plazo_credito_dias_to_clientes_table',1),(38,'2026_12_08_000002_add_debe_cambiar_password_to_users_table',1),(39,'2026_12_08_000003_contacto_opcional_en_terceros',1),(40,'2026_12_08_000004_add_plazo_credito_dias_to_proveedores_table',1);
 /*!40000 ALTER TABLE `migrations` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -467,9 +571,9 @@ CREATE TABLE `movimientos_stock` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `movimientos_stock_producto_id_foreign` (`producto_id`),
   KEY `movimientos_stock_registrado_por_foreign` (`registrado_por`),
-  CONSTRAINT `movimientos_stock_producto_id_foreign` FOREIGN KEY (`producto_id`) REFERENCES `productos` (`id`) ON DELETE CASCADE,
+  KEY `movimientos_stock_producto_id_foreign` (`producto_id`),
+  CONSTRAINT `movimientos_stock_producto_id_foreign` FOREIGN KEY (`producto_id`) REFERENCES `productos` (`id`),
   CONSTRAINT `movimientos_stock_registrado_por_foreign` FOREIGN KEY (`registrado_por`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -591,10 +695,11 @@ CREATE TABLE `proveedores` (
   `tipo_persona` varchar(20) NOT NULL DEFAULT 'Jurídica',
   `regimen_tributario` varchar(50) NOT NULL DEFAULT 'Responsable de IVA',
   `nit` varchar(255) DEFAULT NULL,
-  `telefono` varchar(255) NOT NULL,
-  `correo_electronico` varchar(255) NOT NULL,
-  `direccion` varchar(255) NOT NULL,
+  `telefono` varchar(255) DEFAULT NULL,
+  `correo_electronico` varchar(255) DEFAULT NULL,
+  `direccion` varchar(255) DEFAULT NULL,
   `municipio` varchar(100) DEFAULT NULL,
+  `plazo_credito_dias` smallint(5) unsigned NOT NULL DEFAULT 30,
   `estado` tinyint(1) NOT NULL DEFAULT 1,
   `registrado_por` bigint(20) unsigned NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -654,14 +759,18 @@ CREATE TABLE `users` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(255) NOT NULL,
   `email` varchar(255) NOT NULL,
+  `rol` varchar(20) NOT NULL DEFAULT 'usuario',
+  `activo` tinyint(1) NOT NULL DEFAULT 1,
   `email_verified_at` timestamp NULL DEFAULT NULL,
   `password` varchar(255) NOT NULL,
+  `debe_cambiar_password` tinyint(1) NOT NULL DEFAULT 0,
   `remember_token` varchar(100) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `users_email_unique` (`email`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  UNIQUE KEY `users_email_unique` (`email`),
+  KEY `users_rol_index` (`rol`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -670,6 +779,7 @@ CREATE TABLE `users` (
 
 LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
+INSERT INTO `users` VALUES (1,'Kairos Admin','admin@kairos.com','admin',1,NULL,'$2y$12$cGY0BdXRE1NHXO0SMS6V/uiSVOvDtNJQVy.STUflhVpUrh./TNhEC',1,NULL,'2026-12-08 18:09:13','2026-12-08 18:09:13');
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -683,8 +793,8 @@ DROP TABLE IF EXISTS `vendedores`;
 CREATE TABLE `vendedores` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `nombre` varchar(255) NOT NULL,
-  `telefono` varchar(255) NOT NULL,
-  `correo_electronico` varchar(255) NOT NULL,
+  `telefono` varchar(255) DEFAULT NULL,
+  `correo_electronico` varchar(255) DEFAULT NULL,
   `fecha_registro` datetime NOT NULL,
   `estado` tinyint(1) NOT NULL DEFAULT 1,
   `registrado_por` bigint(20) unsigned NOT NULL,
@@ -704,6 +814,10 @@ LOCK TABLES `vendedores` WRITE;
 /*!40000 ALTER TABLE `vendedores` DISABLE KEYS */;
 /*!40000 ALTER TABLE `vendedores` ENABLE KEYS */;
 UNLOCK TABLES;
+
+--
+-- Dumping routines for database 'kairos_sql_limpio_tmp'
+--
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
@@ -714,4 +828,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-06-22 17:01:59
+-- Dump completed

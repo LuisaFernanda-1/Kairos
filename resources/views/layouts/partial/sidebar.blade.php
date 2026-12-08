@@ -4,7 +4,7 @@
   <!-- Brand -->
   <div class="kairos-brand">
     <a href="{{ route('home') }}" class="kairos-brand-link">
-      <img src="{{ asset('img/kairosimg.jpeg') }}" alt="Kairos" class="kairos-brand-img">
+      <img src="{{ asset('img/logo-kairos-web.jpg') }}" alt="Kairos" class="kairos-brand-img">
       <div class="kairos-brand-text">
         <span class="kairos-brand-name">Kairos</span>
         <span class="kairos-brand-sub">Sistema de Inventario</span>
@@ -137,7 +137,7 @@
         <a href="{{ route('carteraProveedores.index') }}"
            class="kairos-nav-link {{ request()->routeIs('carteraProveedores.*') ? 'active' : '' }}"
            data-search="cartera proveedores cuentas pagar">
-          <span class="kairos-nav-icon"><i class="fas fa-hand-holding-usd"></i></span>
+          <span class="kairos-nav-icon"><i class="fas fa-money-check-alt"></i></span>
           <span class="kairos-nav-label">Cartera Proveedores</span>
         </a>
       </li>
@@ -150,6 +150,31 @@
           <span class="kairos-nav-label">Cartera Clientes</span>
         </a>
       </li>
+
+      <!-- SECCIÓN: Control (solo administradores) -->
+      @if(auth()->user()?->esAdmin())
+      <li class="kairos-nav-section">
+        <span>Control</span>
+      </li>
+
+      <li class="kairos-nav-item menu-item">
+        <a href="{{ route('auditoria.index') }}"
+           class="kairos-nav-link {{ request()->routeIs('auditoria.*') ? 'active' : '' }}"
+           data-search="auditoria bitacora historial cambios usuarios">
+          <span class="kairos-nav-icon"><i class="fas fa-shield-alt"></i></span>
+          <span class="kairos-nav-label">Auditoría</span>
+        </a>
+      </li>
+
+      <li class="kairos-nav-item menu-item">
+        <a href="{{ route('usuarios.index') }}"
+           class="kairos-nav-link {{ request()->routeIs('usuarios.*') ? 'active' : '' }}"
+           data-search="usuarios cuentas roles administrador acceso">
+          <span class="kairos-nav-icon"><i class="fas fa-user-shield"></i></span>
+          <span class="kairos-nav-label">Usuarios</span>
+        </a>
+      </li>
+      @endif
 
     </ul>
   </nav>

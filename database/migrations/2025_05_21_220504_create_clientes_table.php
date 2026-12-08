@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('clientes', function (Blueprint $table) {
             $table->id();
             $table->string('nombre');
-            $table->string('nombre_tienda')->nullable(); 
+            $table->string('nombre_tienda')->nullable();
             $table->string('telefono');
             $table->string('direccion');
             $table->string('nit');

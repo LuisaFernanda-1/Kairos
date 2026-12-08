@@ -1,18 +1,20 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\HomeController;
-use App\Http\Controllers\ProductoController;
-use App\Http\Controllers\ClienteController;
-use App\Http\Controllers\ProveedorController;
-use App\Http\Controllers\FacturaController;
-use App\Http\Controllers\CompraController;
-use App\Http\Controllers\CarteraProveedoresController;
+use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\CarteraClientesController;
-use App\Http\Controllers\VendedorController;
+use App\Http\Controllers\CarteraProveedoresController;
+use App\Http\Controllers\ClienteController;
+use App\Http\Controllers\CompraController;
+use App\Http\Controllers\FacturaController;
+use App\Http\Controllers\FacturaExportacionController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MovimientoStockController;
-
+use App\Http\Controllers\ProductoController;
+use App\Http\Controllers\ProveedorController;
+use App\Http\Controllers\UsuarioController;
+use App\Http\Controllers\VendedorController;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
@@ -22,72 +24,89 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/home', [HomeController::class, 'index'])->name('home');
 
-    Route::resource('productos', ProductoController::class);
-    Route::resource('clientes', ClienteController::class);
+    // Eliminar, anular y cambiar estados es solo para administradores (grupo 'admin' más abajo).
+    Route::resource('productos', ProductoController::class)->except('destroy');
+    Route::resource('clientes', ClienteController::class)->except('destroy');
 
-
-    Route::resource('proveedores', ProveedorController::class)->parameters([
-        'proveedores' => 'proveedor'
+    Route::resource('proveedores', ProveedorController::class)->except('destroy')->parameters([
+        'proveedores' => 'proveedor',
     ]);
     Route::controller(VendedorController::class)->group(function () {
-    Route::get('vendedores', 'index')->name('vendedores.index');
-    Route::get('vendedores/create', 'create')->name('vendedores.create');
-    Route::post('vendedores', 'store')->name('vendedores.store');
-    Route::get('vendedores/{vendedor}', 'show')->name('vendedores.show');
-    Route::get('vendedores/{vendedor}/edit', 'edit')->name('vendedores.edit');
-    Route::put('vendedores/{vendedor}', 'update')->name('vendedores.update');
-    Route::delete('vendedores/{vendedor}', 'destroy')->name('vendedores.destroy');
+        Route::get('vendedores', 'index')->name('vendedores.index');
+        Route::get('vendedores/create', 'create')->name('vendedores.create');
+        Route::post('vendedores', 'store')->name('vendedores.store');
+        Route::get('vendedores/{vendedor}', 'show')->name('vendedores.show');
+        Route::get('vendedores/{vendedor}/edit', 'edit')->name('vendedores.edit');
+        Route::put('vendedores/{vendedor}', 'update')->name('vendedores.update');
     });
-    Route::resource('facturas', FacturaController::class);
-    Route::resource('compras', CompraController::class);
-    Route::resource('carteraProveedores', CarteraProveedoresController::class)->parameters([
-        'carteraProveedores' => 'carteraProveedor'
+    // Las facturas no se eliminan: se anulan (ruta facturas.anular, solo administradores).
+    // Sin 'edit': no hay pantalla de edición. 'update' solo corrige datos no contables (ver FacturaController::update).
+    Route::resource('facturas', FacturaController::class)->except(['destroy', 'edit']);
+    Route::resource('compras', CompraController::class)->except(['destroy', 'edit', 'update']);
+    // Las carteras solo se consultan: se crean con su factura/compra y se mueven con abonos.
+    Route::resource('carteraProveedores', CarteraProveedoresController::class)->only(['index', 'show'])->parameters([
+        'carteraProveedores' => 'carteraProveedor',
     ]);
-    Route::resource('carteraClientes', CarteraClientesController::class);
+    Route::resource('carteraClientes', CarteraClientesController::class)->only(['index', 'show']);
     Route::get('movimientos', [MovimientoStockController::class, 'index'])->name('movimientos.index');
 
-    Route::get('compras/create', [CompraController::class, 'create'])->name('compras.create');
+    Route::middleware('admin')->group(function () {
+        Route::get('auditoria', [AuditoriaController::class, 'index'])->name('auditoria.index');
+        Route::get('auditoria/{auditoria}', [AuditoriaController::class, 'show'])->name('auditoria.show');
+
+        Route::resource('usuarios', UsuarioController::class)
+            ->except(['show', 'destroy'])
+            ->parameters(['usuarios' => 'usuario']);
+        Route::post('cambioestadousuario', [UsuarioController::class, 'cambioestadousuario'])->name('cambioestadousuario');
+
+        // Eliminaciones.
+        Route::delete('productos/{producto}', [ProductoController::class, 'destroy'])->name('productos.destroy');
+        Route::delete('clientes/{cliente}', [ClienteController::class, 'destroy'])->name('clientes.destroy');
+        Route::delete('proveedores/{proveedor}', [ProveedorController::class, 'destroy'])->name('proveedores.destroy');
+        Route::delete('vendedores/{vendedor}', [VendedorController::class, 'destroy'])->name('vendedores.destroy');
+        Route::delete('compras/{compra}', [CompraController::class, 'destroy'])->name('compras.destroy');
+
+        // Anulaciones.
+        Route::post('facturas/{id}/anular', [FacturaController::class, 'anular'])->name('facturas.anular');
+        Route::post('compras/{id}/anular', [CompraController::class, 'anular'])->name('compras.anular');
+        Route::delete('carteraClientes/{id}/abono/{abono}/anular', [CarteraClientesController::class, 'anularAbono'])->name('carteraClientes.abono.anular');
+        Route::delete('carteraProveedores/{id}/abono/{abono}/anular', [CarteraProveedoresController::class, 'anularAbono'])->name('carteraProveedores.abono.anular');
+
+        // Ajuste manual de inventario: queda en el kardex con su motivo.
+        Route::post('productos/{producto}/ajustar-stock', [ProductoController::class, 'ajustarStock'])->name('productos.ajustarStock');
+
+        // Cambios de estado.
+        Route::post('cambioestadoproducto', [ProductoController::class, 'cambioestadoproducto'])->name('cambioestadoproducto');
+        Route::post('cambioestadocliente', [ClienteController::class, 'cambioestadocliente'])->name('cambioestadocliente');
+        Route::post('cambioestadoproveedor', [ProveedorController::class, 'cambioestadoproveedor'])->name('cambioestadoproveedor');
+        Route::post('cambioestadovendedor', [VendedorController::class, 'cambioestadovendedor'])->name('cambioestadovendedor');
+        Route::post('cambioestadofactura', [FacturaController::class, 'cambioestadofactura'])->name('cambioestadofactura');
+        Route::post('cambioestadocompra', [CompraController::class, 'cambioestadocompra'])->name('cambioestadocompra');
+        Route::post('cambioestadocarteraproveedor', [CarteraProveedoresController::class, 'cambioestadocarteraproveedor'])->name('cambioestadocarteraproveedor');
+    });
+
     Route::get('/compras/productos-por-proveedor/{proveedorId}', [CompraController::class, 'productosPorProveedor'])
         ->name('compras.productosPorProveedor');
 
     Route::get('compras/pdf/{id}', [CompraController::class, 'generatePDF'])->name('compras.pdf');
     Route::get('facturas/pdf/{id}', [FacturaController::class, 'generatePDF'])->name('facturas.pdf');
 
-    Route::post('productos/quick-store', [ProductoController::class, 'quickStore'])->name('productos.quickStore');
-    Route::get('cambioestadoproducto', [ProductoController::class, 'cambioestadoproducto'])->name('cambioestadoproducto');
-    Route::get('cambioestadocliente', [ClienteController::class, 'cambioestadocliente'])->name('cambioestadocliente');
-    Route::get('cambioestadoproveedor', [ProveedorController::class, 'cambioestadoproveedor'])->name('cambioestadoproveedor');
-    Route::get('cambioestadovendedor', [VendedorController::class, 'cambioestadovendedor'])->name('cambioestadovendedor');
-    Route::get('cambioestadofactura', [FacturaController::class, 'cambioestadofactura'])->name('cambioestadofactura');
-    Route::get('cambioestadocompra', [CompraController::class, 'cambioestadocompra'])->name('cambioestadocompra');
+    // Exportaciones del listado con los mismos filtros de la pantalla (desde, hasta, estado, q).
+    Route::controller(FacturaExportacionController::class)->prefix('facturas/exportar')->group(function () {
+        Route::get('pdf', 'pdf')->name('facturas.exportar.pdf');
+        Route::get('excel', 'excel')->name('facturas.exportar.excel');
+        Route::get('imprimir', 'imprimir')->name('facturas.imprimir');
+    });
+    Route::post('facturas/{id}/pagar', [FacturaController::class, 'pagarFactura'])->name('facturas.pagar');
 
-    Route::get('cambioestadocarteracliente', [CarteraClientesController::class, 'cambioestadocarteracliente'])->name('cambioestadocarteracliente');
-    Route::get('cambioestadocarteraproveedor', [CarteraProveedoresController::class, 'cambioestadocarteraproveedor'])->name('cambioestadocarteraproveedor');
+    Route::post('productos/quick-store', [ProductoController::class, 'quickStore'])->name('productos.quickStore');
+    Route::post('compras/{id}/pagar', [CompraController::class, 'pagarCompra'])->name('compras.pagar');
+
     Route::post('carteraClientes/{id}/abono', [CarteraClientesController::class, 'registrarAbono'])->name('carteraClientes.abono');
     Route::post('carteraProveedores/{id}/abono', [CarteraProveedoresController::class, 'registrarAbono'])->name('carteraProveedores.abono');
 });
 
-Route::get('/dashboard', function () {
-    $clientes = \App\Models\Cliente::count();
-    $proveedores = \App\Models\Proveedor::count();
-    $facturas = \App\Models\Factura::count();
-    $productos = \App\Models\Producto::count();
-    $compras = \App\Models\Compra::count();
-    $carteraProveedores = \App\Models\CarteraProveedor::count();
-    $carteraClientes = \App\Models\CarteraCliente::count();
-    $vendedores = \App\Models\Vendedor::count();
+Route::get('/dashboard', [HomeController::class, 'index'])->name('dashboard');
 
-    return view('home', compact('clientes', 'proveedores', 'facturas', 'productos', 'compras', 'carteraProveedores', 'carteraClientes', 'vendedores'));
-})->name('dashboard');
-
-Auth::routes();
-
-// RUTA TEMPORAL - BORRAR DESPUÉS DE INSTALAR EN EL SERVIDOR
-Route::get('/kairos-setup-install', function () {
-    try {
-        Artisan::call('migrate:fresh', ['--seed' => true, '--force' => true]);
-        return '<h2 style="color:green">✅ Base de datos creada exitosamente.</h2><p>Usuario: admin@kairos.com | Contraseña: kairos2024</p><p><strong>BORRA esta ruta del archivo routes/web.php ahora.</strong></p>';
-    } catch (\Exception $e) {
-        return '<h2 style="color:red">❌ Error:</h2><pre>' . $e->getMessage() . '</pre>';
-    }
-});
+// Registro público deshabilitado: las cuentas las crea un administrador en Usuarios.
+Auth::routes(['register' => false]);

@@ -11,7 +11,7 @@
                 <div class="row align-items-center">
                     <div class="col-md-8">
                         <h1 class="page-title">
-                            <i class="fas fa-truck-loading"></i>
+                            <i class="fas fa-truck"></i>
                             Editar Proveedor
                         </h1>
                         <p class="page-subtitle">
@@ -247,12 +247,6 @@
 </div>
 
 <style>
-.page-header-card { background: white; padding: 1.5rem 2rem; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.05); margin-bottom: 1.5rem; }
-.page-title { font-size: 1.6rem; font-weight: 800; color: #111827; margin-bottom: 0.3rem; letter-spacing: -.3px; }
-.page-title i { color: #cfa63b; margin-right: 0.5rem; }
-.page-subtitle { color: #6b7280; font-size: 0.85rem; margin: 0; }
-.btn-back { background: white; border: 2px solid #e9ecef; color: #495057; padding: 0.6rem 1.5rem; border-radius: 10px; font-weight: 600; transition: all 0.3s ease; display: inline-flex; align-items: center; gap: 0.5rem; }
-.btn-back:hover { background: #f8f9fa; border-color: #dee2e6; color: #2c3e50; transform: translateX(-3px); text-decoration: none; }
 .form-card { background: white; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.05); overflow: hidden; margin-bottom: 0; animation: fadeIn 0.5s ease-out; }
 .form-card-header { background: #fff; border-bottom: 2px solid #f3f4f6; border-left: 4px solid #cfa63b; padding: 1.1rem 1.5rem; }
 .form-card-title { color: #111827; font-size: 1rem; font-weight: 700; margin: 0; display: flex; align-items: center; }

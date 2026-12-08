@@ -217,11 +217,18 @@
                                                 <i class="fas fa-cubes text-primary"></i>
                                                 Stock Actual
                                             </label>
-                                            <div class="stock-readonly-box">
-                                                <span class="stock-readonly-value">{{ $producto->stockActual }}</span>
-                                                <span class="stock-readonly-badge"><i class="fas fa-lock"></i> Solo lectura</span>
-                                            </div>
-                                            <small class="stock-readonly-hint">El stock solo se modifica mediante facturas y compras.</small>
+                                            {{-- Solo lectura: cambia con compras, ventas, anulaciones o un ajuste de inventario (queda en el kardex). --}}
+                                            <input type="number"
+                                                   class="form-control form-control-modern"
+                                                   value="{{ $producto->stockActual }}"
+                                                   readonly
+                                                   disabled>
+                                            <small class="stock-readonly-hint">
+                                                Lo actualizan las facturas y compras.
+                                                @if(auth()->user()->esAdmin())
+                                                    Para corregirlo use <a href="#ajuste-stock">Ajuste de inventario</a>.
+                                                @endif
+                                            </small>
                                         </div>
                                     </div>
 
@@ -287,6 +294,75 @@
                 </div>
 
             </form>
+
+            {{-- Ajuste de inventario: formulario aparte, solo administradores. --}}
+            @if(auth()->user()->esAdmin())
+            <div class="row mb-4" id="ajuste-stock">
+                <div class="col-12">
+                    <div class="form-card">
+                        <div class="form-card-header">
+                            <h4 class="form-card-title">
+                                <i class="fas fa-balance-scale"></i>
+                                Ajuste de inventario
+                            </h4>
+                        </div>
+                        <div class="form-card-body">
+                            <form action="{{ route('productos.ajustarStock', $producto) }}" method="POST"
+                                  onsubmit="return confirm('¿Ajustar el stock de {{ $producto->stockActual }} al valor indicado? Quedará registrado en el kardex.')">
+                                @csrf
+                                <div class="row align-items-end">
+                                    <div class="col-md-3 mb-3">
+                                        <div class="form-group-modern">
+                                            <label class="form-label-modern">
+                                                <i class="fas fa-cubes text-primary"></i>
+                                                Stock real
+                                                <span class="required-star">*</span>
+                                            </label>
+                                            <input type="number"
+                                                   name="nuevo_stock"
+                                                   class="form-control form-control-modern @error('nuevo_stock') is-invalid @enderror"
+                                                   value="{{ old('nuevo_stock', $producto->stockActual) }}"
+                                                   min="0"
+                                                   step="1"
+                                                   required>
+                                            @error('nuevo_stock')
+                                                <span class="error-text">{{ $message }}</span>
+                                            @enderror
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <div class="form-group-modern">
+                                            <label class="form-label-modern">
+                                                <i class="fas fa-comment-alt text-warning"></i>
+                                                Motivo
+                                                <span class="required-star">*</span>
+                                            </label>
+                                            <input type="text"
+                                                   name="motivo"
+                                                   class="form-control form-control-modern @error('motivo') is-invalid @enderror"
+                                                   value="{{ old('motivo') }}"
+                                                   placeholder="Ej.: conteo físico, producto dañado"
+                                                   minlength="3"
+                                                   maxlength="200"
+                                                   required>
+                                            @error('motivo')
+                                                <span class="error-text">{{ $message }}</span>
+                                            @enderror
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3 mb-3">
+                                        <button type="submit" class="btn-save-modern w-100">
+                                            <i class="fas fa-check"></i>
+                                            <span>Ajustar stock</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            @endif
         </div>
     </section>
 </div>

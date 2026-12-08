@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Factura;
 use App\Models\MovimientoStock;
 use App\Models\Producto;
 use Illuminate\Http\Request;
@@ -32,6 +33,12 @@ class MovimientoStockController extends Controller
         $movimientos = $query->paginate(50)->withQueryString();
         $productos = Producto::orderBy('nombre')->get();
 
-        return view('movimientos.index', compact('movimientos', 'productos'));
+        // referencia_id guarda el id de la factura; en pantalla se muestra su número (consecutivo).
+        $idsFactura = $movimientos->getCollection()
+            ->filter(fn ($m) => str_contains((string) $m->referencia_tipo, 'factura'))
+            ->pluck('referencia_id')->unique();
+        $numerosFactura = Factura::whereIn('id', $idsFactura)->pluck('numero', 'id');
+
+        return view('movimientos.index', compact('movimientos', 'productos', 'numerosFactura'));
     }
 }

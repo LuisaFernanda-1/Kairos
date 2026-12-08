@@ -43,7 +43,7 @@
             <div class="stat-card-mini stat-card-green">
                 <div class="stat-mini-icon"><i class="fas fa-check-circle"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $compras->where('estado', 1)->count() }}</h3>
+                    <h3>{{ $compras->filter(fn($c) => ! $c->anulada && $c->carteraProveedor && $c->carteraProveedor->estadoTexto() === 'Pagado')->count() }}</h3>
                     <p>Pagadas</p>
                 </div>
             </div>
@@ -52,7 +52,7 @@
             <div class="stat-card-mini stat-card-orange">
                 <div class="stat-mini-icon"><i class="fas fa-clock"></i></div>
                 <div class="stat-mini-content">
-                    <h3>{{ $compras->where('estado', 0)->count() }}</h3>
+                    <h3>{{ $compras->filter(fn($c) => ! $c->anulada && (! $c->carteraProveedor || $c->carteraProveedor->estadoTexto() !== 'Pagado'))->count() }}</h3>
                     <p>Pendientes</p>
                 </div>
             </div>
@@ -61,7 +61,7 @@
             <div class="stat-card-mini stat-card-purple">
                 <div class="stat-mini-icon"><i class="fas fa-dollar-sign"></i></div>
                 <div class="stat-mini-content">
-                    <h3>${{ number_format($compras->sum('total_compra'), 0, ',', '.') }}</h3>
+                    <h3>${{ number_format($compras->where('anulada', false)->sum('total_compra'), 0, ',', '.') }}</h3>
                     <p>Total General</p>
                 </div>
             </div>
@@ -101,7 +101,9 @@
                 <select id="f_estado" class="filter-input">
                     <option value="">Todos</option>
                     <option value="pagado">Pagadas</option>
+                    <option value="parcial">Parciales</option>
                     <option value="pendiente">Pendientes</option>
+                    <option value="anulada">Anuladas</option>
                 </select>
             </div>
             <button class="btn-filter-clear" id="f_clear">
@@ -115,18 +117,25 @@
                     <thead>
                         <tr>
                             <th style="width:5%;"><div class="th-content"><i class="fas fa-hashtag"></i><span>ID</span></div></th>
-                            <th style="width:32%;"><div class="th-content"><i class="fas fa-truck"></i><span>Proveedor</span></div></th>
-                            <th style="width:13%;"><div class="th-content"><i class="fas fa-calendar"></i><span>Fecha</span></div></th>
-                            <th style="width:16%;"><div class="th-content"><i class="fas fa-dollar-sign"></i><span>Total</span></div></th>
+                            <th style="width:25%;"><div class="th-content"><i class="fas fa-truck"></i><span>Proveedor</span></div></th>
+                            <th style="width:12%;"><div class="th-content"><i class="fas fa-calendar"></i><span>Fecha</span></div></th>
+                            <th style="width:14%;"><div class="th-content"><i class="fas fa-dollar-sign"></i><span>Total</span></div></th>
+                            <th style="width:12%;"><div class="th-content"><i class="fas fa-balance-scale"></i><span>Saldo</span></div></th>
                             <th style="width:10%;"><div class="th-content"><i class="fas fa-toggle-on"></i><span>Estado</span></div></th>
-                            <th style="width:9%;"><div class="th-content"><i class="fas fa-cogs"></i><span>Acciones</span></div></th>
+                            <th class="col-acciones" style="--acciones:5;"><div class="th-content"><i class="fas fa-cogs"></i><span>Acciones</span></div></th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($compras as $compra)
+                        @foreach($compras as $compra)
+                        @php
+                            $saldoCartera = $compra->carteraProveedor->saldo_pendiente ?? 0;
+                            $esAdmin = auth()->user()->esAdmin();
+                            $puedeEliminar = $esAdmin && $compra->puedeEliminarse();
+                            $puedeAnular = $esAdmin && $compra->puedeAnularse();
+                        @endphp
                         <tr>
-                            <td class="text-center">
-                                <span class="id-badge">#{{ str_pad($compra->id, 4, '0', STR_PAD_LEFT) }}</span>
+                            <td class="text-center" data-order="{{ $compra->id }}">
+                                <span class="id-badge">{{ $compra->numero_formateado }}</span>
                             </td>
                             <td>
                                 <div class="proveedor-cell">
@@ -145,20 +154,46 @@
                                     ${{ number_format($compra->total_compra, 0, ',', '.') }}
                                 </span>
                             </td>
-                            <td class="text-center" data-search="{{ $compra->estado ? 'Pagado pagada' : 'Pendiente' }}">
-                                <input data-type="compra"
-                                       data-id="{{ $compra->id }}"
-                                       class="toggle-class"
-                                       type="checkbox"
-                                       data-onstyle="success"
-                                       data-offstyle="danger"
-                                       data-on="Pagado"
-                                       data-off="Pendiente"
-                                       data-size="xs"
-                                       {{ $compra->estado ? 'checked' : '' }}>
+                            <td class="text-center" data-order="{{ $saldoCartera }}">
+                                <span class="saldo-cell {{ $saldoCartera > 0 ? 'saldo-positivo' : 'saldo-cero' }}">
+                                    ${{ number_format($saldoCartera, 0, ',', '.') }}
+                                </span>
                             </td>
-                            <td class="text-center">
+                            @php $estadoTexto = $compra->anulada ? 'Anulada' : ($compra->carteraProveedor ? $compra->carteraProveedor->estadoTexto() : ($saldoCartera > 0 ? 'Pendiente' : 'Pagado')); @endphp
+                            <td class="text-center" data-search="{{ $estadoTexto }}">
+                                @if($estadoTexto === 'Anulada')
+                                    <span class="estado-mini estado-mini-anulada" title="{{ $compra->motivo_anulacion }}"><i class="fas fa-ban"></i> Anulada</span>
+                                @elseif($estadoTexto === 'Pagado')
+                                    <span class="estado-mini estado-mini-pagado"><i class="fas fa-check-circle"></i> Pagado</span>
+                                @elseif($estadoTexto === 'Parcial')
+                                    <span class="estado-mini estado-mini-parcial"><i class="fas fa-adjust"></i> Parcial</span>
+                                @else
+                                    <span class="estado-mini estado-mini-pendiente"><i class="fas fa-clock"></i> Pendiente</span>
+                                @endif
+                            </td>
+                            <td class="text-center col-acciones">
+                                {{-- Orden fijo: Abonar, Ver, Imprimir, Anular, Eliminar. Si una acción no aplica se reserva su espacio. --}}
                                 <div class="btn-group-modern">
+                                    @if(! $compra->anulada && $saldoCartera > 0)
+                                    <button type="button"
+                                            class="btn-mini btn-abonar"
+                                            title="Registrar pago"
+                                            data-toggle="tooltip"
+                                            onclick="modalAbonoCompraAbrir('{{ route('compras.pagar', $compra->id) }}',
+                                                             '{{ addslashes($compra->proveedor->nombre ?? 'Proveedor') }}',
+                                                             {{ $saldoCartera }},
+                                                             '{{ \Carbon\Carbon::parse($compra->fecha_compra)->toDateString() }}')">
+                                        <i class="fas fa-hand-holding-usd"></i>
+                                    </button>
+                                    @else
+                                    <span class="btn-mini btn-slot-vacio" aria-hidden="true"></span>
+                                    @endif
+                                    <a href="{{ route('compras.show', $compra->id) }}"
+                                       class="btn-mini btn-ver"
+                                       title="Ver detalle"
+                                       data-toggle="tooltip">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
                                     <a href="{{ route('compras.pdf', $compra->id) }}"
                                        class="btn-mini btn-print"
                                        title="Orden de Compra PDF"
@@ -166,6 +201,18 @@
                                        target="_blank">
                                         <i class="fas fa-print"></i>
                                     </a>
+                                    @if($puedeAnular)
+                                    <button type="button"
+                                            class="btn-mini btn-anular"
+                                            title="Anular compra"
+                                            data-toggle="tooltip"
+                                            onclick="modalAnularCompraAbrir({{ $compra->id }})">
+                                        <i class="fas fa-ban"></i>
+                                    </button>
+                                    @else
+                                    <span class="btn-mini btn-slot-vacio" aria-hidden="true"></span>
+                                    @endif
+                                    @if($puedeEliminar)
                                     <button type="button"
                                             class="btn-mini btn-eliminar"
                                             title="Eliminar"
@@ -173,7 +220,11 @@
                                             onclick="confirmDelete({{ $compra->id }})">
                                         <i class="fas fa-trash-alt"></i>
                                     </button>
+                                    @else
+                                    <span class="btn-mini btn-slot-vacio" aria-hidden="true"></span>
+                                    @endif
                                 </div>
+                                @if($puedeEliminar)
                                 <form id="delete-form-{{ $compra->id }}"
                                       action="{{ route('compras.destroy', $compra) }}"
                                       method="POST"
@@ -181,21 +232,29 @@
                                     @csrf
                                     @method('DELETE')
                                 </form>
+                                @endif
+                                @if($puedeAnular)
+                                <form id="anular-form-{{ $compra->id }}"
+                                      action="{{ route('compras.anular', $compra->id) }}"
+                                      method="POST"
+                                      style="display:none;">
+                                    @csrf
+                                    <input type="hidden" name="motivo" id="anular-motivo-{{ $compra->id }}" value="">
+                                </form>
+                                @endif
                             </td>
                         </tr>
-                        @empty
-                        <tr>
-                            <td colspan="6" class="text-center py-5">
-                                <div class="empty-state">
-                                    <i class="fas fa-shopping-cart"></i>
-                                    <p>No hay compras registradas</p>
-                                    <small>Comienza creando tu primera compra</small>
-                                </div>
-                            </td>
-                        </tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
+                {{-- Mensaje de tabla vacía: lo muestra DataTables (una fila con colspan rompe DataTables). --}}
+                <div id="tabla-vacia" class="d-none">
+                    <div class="empty-state">
+                        <i class="fas fa-shopping-cart"></i>
+                        <p>No hay compras registradas</p>
+                        <small>Comienza creando tu primera compra</small>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -214,27 +273,18 @@
 .proveedor-cell { display:flex; align-items:center; gap:0.4rem; overflow:hidden; }
 .proveedor-cell i { color:#e67e22; font-size:1rem; flex-shrink:0; }
 .proveedor-cell span { font-weight:600; color:#2c3e50; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.date-badge { display:inline-flex; align-items:center; gap:0.3rem; background:#e3f2fd; color:#1976d2; padding:0.3rem 0.6rem; border-radius:5px; font-weight:600; font-size:0.75rem; }
-.date-badge i { font-size:0.7rem; }
-.total-badge { background:linear-gradient(135deg,#27ae60 0%,#229954 100%); color:white; padding:0.3rem 0.8rem; border-radius:15px; font-weight:700; font-size:0.8rem; display:inline-block; }
-.th-content { display:flex; align-items:center; justify-content:center; gap:0.3rem; }
-.th-content i { color:#cfa63b; font-size:0.7rem; }
-.filter-bar { display:flex; align-items:flex-end; flex-wrap:wrap; gap:.75rem; padding:.9rem 1.25rem; background:#f8fafc; border-bottom:1px solid #f3f4f6; }
-.filter-group { display:flex; flex-direction:column; gap:.25rem; }
-.filter-group label { font-size:.72rem; font-weight:700; color:#6b7280; text-transform:uppercase; letter-spacing:.5px; }
-.filter-group label i { color:#cfa63b; margin-right:.25rem; }
-.filter-input { height:34px; border:1.5px solid #e5e7eb; border-radius:8px; padding:0 .75rem; font-size:.82rem; color:#374151; background:white; transition:border-color .2s; outline:none; min-width:130px; }
-.filter-input:focus { border-color:#cfa63b; }
-.btn-filter-clear { height:34px; padding:0 .9rem; background:white; border:1.5px solid #e5e7eb; border-radius:8px; font-size:.78rem; font-weight:600; color:#6b7280; cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:.3rem; }
-.btn-filter-clear:hover { background:#f43f5e; color:white; border-color:#f43f5e; }
-@keyframes fadeUp { from{opacity:0;transform:translateY(14px);} to{opacity:1;transform:none;} }
-.stat-card-mini { animation: fadeUp .45s ease backwards; }
-.stat-card-mini:nth-child(1) { animation-delay:.04s; }
-.stat-card-mini:nth-child(2) { animation-delay:.09s; }
-.stat-card-mini:nth-child(3) { animation-delay:.14s; }
-.stat-card-mini:nth-child(4) { animation-delay:.19s; }
-.data-card { animation: fadeUp .45s .22s ease backwards; }
 </style>
+
+{{-- Modal de pago/abono reutilizado desde partial (estilo Cartera) --}}
+@include('partials.abono-modal', [
+    'modalId'    => 'modalAbonoCompra',
+    'submitUrl'  => '',
+    'entity'     => '',
+    'saldo'      => 0,
+    'titulo'     => 'Registrar Pago',
+    'entityLabel'=> 'Saldo pendiente',
+    'documento'  => 'compra',
+])
 
 @endsection
 
@@ -260,9 +310,11 @@ $.fn.dataTable.ext.search.push(function(settings, data) {
     if (proveedor && !data[1].toLowerCase().includes(proveedor)) return false;
 
     if (estado) {
-        var txtEstado = data[4].toLowerCase();
+        var txtEstado = data[5].toLowerCase();
         if (estado === 'pagado'    && !txtEstado.includes('pagado'))    return false;
+        if (estado === 'parcial'   && !txtEstado.includes('parcial'))   return false;
         if (estado === 'pendiente' && !txtEstado.includes('pendiente')) return false;
+        if (estado === 'anulada'   && !txtEstado.includes('anulada'))   return false;
     }
 
     return true;
@@ -281,11 +333,12 @@ $(document).ready(function () {
         autoWidth: false,
         pageLength: 25,
         order: [[0, 'desc']],
+        columnDefs: [{ targets: 'col-acciones', orderable: false }],
         language: {
             sLengthMenu: "Mostrar _MENU_ registros",
             sSearch: "", sSearchPlaceholder: "Buscar...",
             sZeroRecords: "No se encontraron resultados",
-            sEmptyTable: "Sin datos disponibles",
+            sEmptyTable: $('#tabla-vacia').html(),
             sInfo: "_START_ – _END_ de _TOTAL_ registros",
             sInfoEmpty: "0 registros",
             sInfoFiltered: "(filtrado de _MAX_)",
@@ -303,10 +356,8 @@ $(document).ready(function () {
                 text: 'Excel',
                 filename: 'Compras_Kairos',
                 exportOptions: {
-                    columns: [0, 1, 2, 3, 4],
+                    columns: [0, 1, 2, 3, 4, 5],
                     format: { body: function(d, r, c, node) {
-                        var $i = $(node).find('input.toggle-class');
-                        if ($i.length) return $i.prop('checked') ? ($i.data('on') || 'Pagado') : ($i.data('off') || 'Pendiente');
                         return $('<div>').html(d).text().trim();
                     }}
                 }
@@ -318,10 +369,8 @@ $(document).ready(function () {
                 orientation: 'landscape',
                 pageSize: 'A4',
                 exportOptions: {
-                    columns: [0, 1, 2, 3, 4],
+                    columns: [0, 1, 2, 3, 4, 5],
                     format: { body: function(d, r, c, node) {
-                        var $i = $(node).find('input.toggle-class');
-                        if ($i.length) return $i.prop('checked') ? ($i.data('on') || 'Pagado') : ($i.data('off') || 'Pendiente');
                         return $('<div>').html(d).text().trim();
                     }}
                 },
@@ -351,7 +400,7 @@ $(document).ready(function () {
                         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 762, y2: 0, lineWidth: 2, lineColor: '#cfa63b' }], margin: [0, 0, 0, 10] }
                     );
                     var tbl = doc.content.find(function(c) { return c.table; });
-                    tbl.table.widths = [30, '*', 65, 80, 55];
+                    tbl.table.widths = [40, '*', 65, 75, 75, 55];
                     var body = tbl.table.body;
                     body[0] = body[0].map(function(c) {
                         return { text: typeof c === 'object' ? c.text : c, fillColor: '#1a1d23', color: '#e0bf6b', bold: true, fontSize: 8, alignment: 'center' };
@@ -379,9 +428,7 @@ $(document).ready(function () {
             }
         ],
         drawCallback: function () {
-            $('#example1 .toggle-class').each(function () {
-                if (!$(this).data('bs.toggle')) { $(this).bootstrapToggle(); }
-            });
+            return;
         }
     });
 
@@ -413,5 +460,33 @@ function confirmDelete(id) {
         }
     });
 }
+
+function modalAnularCompraAbrir(id) {
+    Swal.fire({
+        title: '¿Anular compra #' + String(id).padStart(4, '0') + '?',
+        html:
+            '<p style="font-size:.88rem;color:#6b7280;margin:0 0 .6rem;">Se revertirá el stock de todos los productos y la cartera quedará cerrada. Esta acción es permanente.</p>' +
+            '<input id="swal-motivo" class="swal2-input" placeholder="Motivo de anulación (obligatorio)" style="width:100%">',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: '<i class="fas fa-ban"></i> Anular',
+        cancelButtonText: 'Cancelar',
+        preConfirm: function() {
+            var v = document.getElementById('swal-motivo').value.trim();
+            if (v.length < 3) {
+                Swal.showValidationMessage('Debes indicar un motivo (mínimo 3 caracteres).');
+                return false;
+            }
+            document.getElementById('anular-motivo-' + id).value = v;
+        }
+    }).then(result => {
+        if (result.isConfirmed) {
+            document.getElementById('anular-form-' + id).submit();
+        }
+    });
+}
+
 </script>
 @endpush
